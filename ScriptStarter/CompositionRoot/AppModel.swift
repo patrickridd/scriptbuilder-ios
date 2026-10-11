@@ -118,7 +118,6 @@ final class AppModel: ObservableObject {
     }
 
     func presentPaywall() {
-        NSLog("Gate: presenting paywall (already presented: \(isPaywallPresented))")
         isPaywallPresented = true
     }
 
@@ -157,11 +156,7 @@ final class AppModel: ObservableObject {
     // MARK: - Appearance
 
     var colorScheme: ColorScheme? {
-        switch interfaceStyle {
-        case .defaultSelected: return nil
-        case .lightModeSelected: return .light
-        case .darkModeSelected: return .dark
-        }
+        AppearancePreference.colorScheme(for: interfaceStyle)
     }
 
     /// `preferredColorScheme(nil)` doesn't always hand control back to the
@@ -177,31 +172,20 @@ final class AppModel: ObservableObject {
     }
 
     private func applyProfileInterfaceStyle(_ style: ProfileInterfaceStyle) {
-        let selected: InterfaceStyle
-        switch style {
-        case .system: selected = .defaultSelected
-        case .light: selected = .lightModeSelected
-        case .dark: selected = .darkModeSelected
-        }
-        UserDefaults.standard.set(selected.rawValue, forKey: InterfaceStyle.userDefaultsKey)
+        let selected = AppearancePreference.interfaceStyle(for: style)
+        AppearancePreference.save(selected, to: .standard)
         interfaceStyle = selected
         applyWindowAppearance()
     }
 
     private static func persistedInterfaceStyle() -> InterfaceStyle {
-        let raw = UserDefaults.standard.integer(forKey: InterfaceStyle.userDefaultsKey)
-        return InterfaceStyle(rawValue: raw) ?? .defaultSelected
+        AppearancePreference.load(from: .standard)
     }
 
     /// `nonisolated`: only reads `UserDefaults` and is called from a
     /// `@Sendable` provider the profile invokes on appear.
     nonisolated private static func currentProfileInterfaceStyle() -> ProfileInterfaceStyle {
-        let raw = UserDefaults.standard.integer(forKey: InterfaceStyle.userDefaultsKey)
-        switch InterfaceStyle(rawValue: raw) ?? .defaultSelected {
-        case .defaultSelected: return .system
-        case .lightModeSelected: return .light
-        case .darkModeSelected: return .dark
-        }
+        AppearancePreference.profileStyle(for: AppearancePreference.load(from: .standard))
     }
 
     static var appVersionText: String {
@@ -284,25 +268,25 @@ extension AppModel {
     /// The first screenplay (rank 0) is always free; anything past it is gated
     /// until all-access. The shell drives navigation; we only add the paywall.
     private func makeScreenplaysConfig(displayName: String) -> ScreenplaysConfiguration {
-        let freeScreenplayLimit = 1
         let store = self.store
         let isIndexRestricted: @Sendable (Int) -> Bool = { index in
-            index >= freeScreenplayLimit && !store.allAccessEnabled
+            FreeTierPolicy.isScreenplayLocked(rank: index, store.entitlements)
         }
         return ScreenplaysConfiguration(
             userDisplayName: displayName,
             isRestricted: isIndexRestricted,
             onOpen: { [weak self] screenplay, rank in
                 DispatchQueue.main.async {
-                    let gated = rank >= freeScreenplayLimit && !store.allAccessEnabled
+                    let gated = FreeTierPolicy.isScreenplayLocked(rank: rank, store.entitlements)
                     self?.logger.debug("Gate(onOpen): \(screenplay.title) rank=\(rank) gated=\(gated)")
                     if gated { self?.presentPaywall() }
                 }
             },
             onCreate: { [weak self] existingCount in
-                NSLog("Gate(onCreate) entry count=\(existingCount) model=\(self == nil ? "nil" : "alive")")
                 DispatchQueue.main.async {
-                    let gated = existingCount >= freeScreenplayLimit && !store.allAccessEnabled
+                    let gated = !FreeTierPolicy.canCreateScreenplay(
+                        existingCount: existingCount, store.entitlements
+                    )
                     self?.logger.debug("Gate(onCreate): existingCount=\(existingCount) gated=\(gated)")
                     if gated { self?.presentPaywall() }
                 }
@@ -340,24 +324,19 @@ extension AppModel {
     /// Free tier: 1 character, 1 scene, 1 custom beat per act. A feature
     /// entitlement (Character / Scene Builder) or all-access unlocks it.
     private func makeEditorGate() -> EditorGate {
-        let freeCharacterLimit = 1
-        let freeSceneLimit = 1
-        let freeCustomBeatsPerAct = 1
         let store = self.store
         return EditorGate(
             canAddCharacter: { existingCount in
-                let unlocked = store.allAccessEnabled || store.characterFeatureEnabled
-                return unlocked || existingCount < freeCharacterLimit
+                FreeTierPolicy.canAddCharacter(existingCount: existingCount, store.entitlements)
             },
             canAddScene: { existingCount in
-                let unlocked = store.allAccessEnabled || store.sceneFeatureEnabled
-                return unlocked || existingCount < freeSceneLimit
+                FreeTierPolicy.canAddScene(existingCount: existingCount, store.entitlements)
             },
             canAddCustomBeat: { existingCountInAct in
-                store.allAccessEnabled || existingCountInAct < freeCustomBeatsPerAct
+                FreeTierPolicy.canAddCustomBeat(existingCountInAct: existingCountInAct, store.entitlements)
             },
             canMoveTemplateBeats: {
-                store.allAccessEnabled
+                FreeTierPolicy.canMoveTemplateBeats(store.entitlements)
             },
             onBlocked: { [weak self] in
                 DispatchQueue.main.async { self?.presentPaywall() }
