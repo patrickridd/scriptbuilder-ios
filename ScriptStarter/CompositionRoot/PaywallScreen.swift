@@ -22,6 +22,7 @@ struct PaywallScreen: View {
             onFinished: onFinished
         )
         .appPalette(.default)
+        .presentationBackground(Color(uiColor: .systemBackground))
     }
 
     private static var configuration: PaywallConfiguration {

@@ -50,15 +50,20 @@ public struct PaywallView: View {
         viewModel.phase == .alreadySubscribed
     }
 
+    /// Opaque base + soft accent wash. The wash alone is mostly transparent
+    /// at the top, which let the presenting screen bleed through the cover.
     private var backgroundGradient: some View {
-        LinearGradient(
-            colors: [
-                palette.accent.opacity(0.10),
-                Color(uiColor: .systemBackground)
-            ],
-            startPoint: .top,
-            endPoint: .center
-        )
+        ZStack {
+            Color(uiColor: .systemBackground)
+            LinearGradient(
+                colors: [
+                    palette.accent.opacity(0.10),
+                    Color(uiColor: .systemBackground)
+                ],
+                startPoint: .top,
+                endPoint: .center
+            )
+        }
     }
 
     @ViewBuilder
