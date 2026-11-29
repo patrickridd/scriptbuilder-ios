@@ -110,14 +110,66 @@ final class Store: ObservableObject, @unchecked Sendable {
 
     private static let debugOverrideKey = "debug.proOverride"
 
-    /// Persisted across launches. `@Published`, so the dashboard and the
-    /// editor's lock chrome refresh the moment it changes.
-    @Published var debugProOverride: DebugProOverride = DebugProOverride(
-        rawValue: UserDefaults.standard.string(forKey: Store.debugOverrideKey) ?? ""
-    ) ?? .live {
+    /// Persisted across launches *and* reinstalls. `@Published`, so the
+    /// dashboard and the editor's lock chrome refresh the moment it changes.
+    ///
+    /// The choice lives in the Keychain because UserDefaults sits in the app
+    /// container, which is wiped whenever a dev build is installed fresh — the
+    /// switch then fell back to "Real Purchases" on every run. UserDefaults is
+    /// still written as a fallback.
+    @Published var debugProOverride: DebugProOverride = Store.loadDebugProOverride() {
         didSet {
-            UserDefaults.standard.set(debugProOverride.rawValue, forKey: Store.debugOverrideKey)
-            logger.info("Debug Pro override → \(debugProOverride.rawValue)")
+            let rawValue = debugProOverride.rawValue
+            UserDefaults.standard.set(rawValue, forKey: Store.debugOverrideKey)
+            let savedToKeychain = DebugOverrideKeychain.save(rawValue)
+            logger.info("Debug Pro override → \(rawValue) (keychain saved: \(savedToKeychain))")
+        }
+    }
+
+    private static func loadDebugProOverride() -> DebugProOverride {
+        let fromKeychain = DebugOverrideKeychain.load()
+        let fromDefaults = UserDefaults.standard.string(forKey: debugOverrideKey)
+        let summary = "keychain: \(fromKeychain ?? "none"), defaults: \(fromDefaults ?? "none")"
+        SystemLogger(category: "Store").info("Debug Pro override loaded (\(summary))")
+        return DebugProOverride(rawValue: fromKeychain ?? fromDefaults ?? "") ?? .live
+    }
+
+    /// Keychain slot for the developer Pro switch. Debug builds only — it
+    /// holds a non-secret flag and is used purely because it outlives installs.
+    private enum DebugOverrideKeychain {
+        private static let account = "proOverride"
+
+        private static var baseQuery: [String: Any] {
+            let bundleID = Bundle.main.bundleIdentifier ?? "ScriptStarter"
+            return [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: bundleID + ".debug",
+                kSecAttrAccount as String: account
+            ]
+        }
+
+        static func load() -> String? {
+            var query = baseQuery
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &result)
+            guard status == errSecSuccess, let data = result as? Data else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+
+        /// Updates the item, adding it the first time. Returns whether it stuck.
+        static func save(_ value: String) -> Bool {
+            let attributes: [String: Any] = [
+                kSecValueData as String: Data(value.utf8),
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            ]
+            var status = SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary)
+            if status == errSecItemNotFound {
+                let newItem = baseQuery.merging(attributes) { _, new in new }
+                status = SecItemAdd(newItem as CFDictionary, nil)
+            }
+            return status == errSecSuccess
         }
     }
     #endif
