@@ -164,21 +164,36 @@ public enum ScreenplayExporter {
         }
     }
 
-    private static func appendScenes(_ s: Screenplay, to out: inout DocumentBuilder) {
-        let hasAny = Act.allCases.contains { !s.scenes(in: $0).isEmpty }
+    private static func appendScenes(_ screenplay: Screenplay, to out: inout DocumentBuilder) {
+        let hasAny = Act.allCases.contains { !screenplay.scenes(in: $0).isEmpty }
         guard hasAny else { return }
 
         out.header(L10n.Export.scenes)
         for act in Act.allCases {
-            let scenes = s.scenes(in: act).sorted { $0.sceneNumber < $1.sceneNumber }
+            let scenes = screenplay.scenes(in: act).sorted { $0.sceneNumber < $1.sceneNumber }
             guard !scenes.isEmpty else { continue }
             out.subheader(act.title)
-            for scene in scenes {
+            for stored in scenes {
+                var scene = stored
+                scene.adoptLegacyEngine(liveCastIDs: Set(screenplay.characters.map(\.uuid)))
                 out.sceneHeader(scene)
                 var block = DocumentBuilder.Section(title: nil)
                 block.add(L10n.Export.header, scene.header)
                 block.add(L10n.Export.description, scene.sceneDescription)
-                block.add(L10n.Export.characters, scene.characters)
+                // Old scenes with nobody cast still carry the scene-wide engine.
+                block.add(L10n.SceneCraft.title(.goal), scene.goal)
+                block.add(L10n.SceneCraft.title(.conflict), scene.conflict)
+                block.add(L10n.SceneCraft.title(.outcome), scene.outcome)
+                for person in screenplay.characters where scene.castIDs.contains(person.uuid) {
+                    let engine = scene.engine(for: person.uuid)
+                    guard !engine.isDisabled else { continue }
+                    let name = displayName(for: person)
+                    block.add("\(name) · \(L10n.SceneCraft.title(.goal))", engine.goal)
+                    block.add("\(name) · \(L10n.SceneCraft.title(.conflict))", engine.conflict)
+                    block.add("\(name) · \(L10n.SceneCraft.title(.outcome))", engine.outcome)
+                }
+                block.add(L10n.SceneCraft.turnTitle, SceneTurn.summary(of: scene))
+                block.add(L10n.Export.characters, castSummary(of: scene, in: screenplay))
                 block.add(L10n.Export.dialogue, scene.dialogue)
                 block.add(L10n.Export.action, scene.action)
                 block.add(L10n.Export.storyProgression, scene.howPushesStory)
@@ -186,6 +201,15 @@ public enum ScreenplayExporter {
                 out.inlineSection(block)
             }
         }
+    }
+
+    /// Picked cast members (in cast order) followed by any typed extras.
+    private static func castSummary(of scene: Domain.Scene, in screenplay: Screenplay) -> String {
+        let picked = screenplay.characters
+            .filter { scene.castIDs.contains($0.uuid) }
+            .map(displayName(for:))
+        let extras = scene.characters.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (picked + (extras.isEmpty ? [] : [extras])).joined(separator: ", ")
     }
 
     private static func displayName(for person: Character) -> String {

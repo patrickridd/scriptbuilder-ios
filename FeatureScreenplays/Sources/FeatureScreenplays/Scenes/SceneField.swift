@@ -1,16 +1,21 @@
 import Foundation
 import Domain
 
-/// The six free-form sections of a `Scene`, paired with the section title,
-/// guiding prompt, and SF Symbol used in the scene detail form. Mirrors the
-/// legacy `Scene.sceneTitles` / `Scene.sceneSubtitles` 1:1 but binds directly
-/// to the pure Swift `Scene` value type.
+/// The free-form sections of a `Scene`, paired with the section title,
+/// guiding prompt, and SF Symbol used in the scene detail form.
+///
+/// `allCases` order is the writing order the "Next up" nudge follows:
+/// describe the scene, plan its engine (goal → conflict → outcome), cast it,
+/// then write it. The detail view groups `engine` into its own card.
 enum SceneField: Int, CaseIterable, Identifiable {
     case sceneDescription
-    case characters
-    case dialogue
-    case action
+    case goal
+    case conflict
+    case outcome
     case howPushesStory
+    case characters
+    case action
+    case dialogue
     case notes
 
     var id: Int { rawValue }
@@ -19,6 +24,9 @@ enum SceneField: Int, CaseIterable, Identifiable {
     var key: String {
         switch self {
         case .sceneDescription: return "description"
+        case .goal: return "goal"
+        case .conflict: return "conflict"
+        case .outcome: return "outcome"
         case .characters: return "characters"
         case .dialogue: return "dialogue"
         case .action: return "action"
@@ -28,16 +36,25 @@ enum SceneField: Int, CaseIterable, Identifiable {
     }
 
     var title: String {
-        L10n.Scene.title(self)
+        switch self {
+        case .goal, .conflict, .outcome, .characters, .action, .dialogue: return L10n.SceneCraft.title(self)
+        default: return L10n.Scene.title(self)
+        }
     }
 
     var prompt: String {
-        L10n.Scene.prompt(self)
+        switch self {
+        case .goal, .conflict, .outcome, .characters, .action, .dialogue: return L10n.SceneCraft.prompt(self)
+        default: return L10n.Scene.prompt(self)
+        }
     }
 
     var systemImage: String {
         switch self {
         case .sceneDescription: return "text.alignleft"
+        case .goal: return "scope"
+        case .conflict: return "bolt.horizontal.fill"
+        case .outcome: return "flag.checkered"
         case .characters: return "person.2.fill"
         case .dialogue: return "quote.bubble"
         case .action: return "figure.run"
@@ -46,29 +63,51 @@ enum SceneField: Int, CaseIterable, Identifiable {
         }
     }
 
+    /// Goal → Conflict → Outcome. Each cast member answers these for
+    /// themselves in the Cast tab (`SceneCharacterEngine`); the scene-wide
+    /// fields are legacy and never scored.
+    static let engine: [SceneField] = [.goal, .conflict, .outcome]
+
+    /// Brainstorm sections in the Plan tab's "Rough Ideas" card. They still
+    /// persist as `action` / `dialogue`, so older app versions read them fine.
+    /// The Write tab is reserved for the coming screenplay editor.
+    static let roughIdeas: [SceneField] = [.action, .dialogue]
+
+    /// Which detail tab hosts this section. Nothing lives on Write yet.
+    var tab: SceneDetailTab {
+        switch self {
+        case .sceneDescription, .howPushesStory, .action, .dialogue, .notes: return .plan
+        case .characters, .goal, .conflict, .outcome: return .cast
+        }
+    }
+
     /// The sections that count toward a scene's completion. `notes` is a
-    /// free-form scratchpad, so it is deliberately excluded.
+    /// free-form scratchpad and the scene-wide engine is legacy, so both are
+    /// excluded; each cast member's engine is scored by `SceneProgress`.
     static var scoreable: [SceneField] {
-        allCases.filter { $0 != .notes }
+        allCases.filter { $0 != .notes && !engine.contains($0) }
     }
 
-    /// How many scoreable sections the writer has filled in.
-    static func filledCount(for scene: Scene) -> Int {
-        scoreable.reduce(into: 0) { total, field in
-            let text = field.value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty { total += 1 }
-        }
+    // MARK: - Heading
+
+    /// A slugline counts as set once it names a location; "INT." alone isn't one.
+    static func isHeadingSet(_ heading: SceneHeading) -> Bool {
+        !heading.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The first scoreable section still empty — drives the "Next up: …" nudge.
-    static func firstUnfilled(for scene: Scene) -> SceneField? {
-        scoreable.first {
-            $0.value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+    /// Characters counts as filled once anyone is cast, typed or picked, or
+    /// the writer marked the scene as having no characters.
+    func isFilled(in scene: Scene) -> Bool {
+        if self == .characters, !scene.castIDs.isEmpty || scene.isSettingOnly { return true }
+        return !value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func value(in scene: Scene) -> String {        switch self {
+    func value(in scene: Scene) -> String {
+        switch self {
         case .sceneDescription: return scene.sceneDescription
+        case .goal: return scene.goal
+        case .conflict: return scene.conflict
+        case .outcome: return scene.outcome
         case .characters: return scene.characters
         case .dialogue: return scene.dialogue
         case .action: return scene.action

@@ -34,7 +34,7 @@ struct CustomBeatField: View {
             header
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(headerBackground)
+                .background(FieldHeaderBackground())
             Rectangle()
                 .fill(palette.cardStroke.opacity(0.7))
                 .frame(height: 1)
@@ -192,14 +192,6 @@ struct CustomBeatField: View {
     }
 
     // MARK: - Chrome
-
-    private var headerBackground: some View {
-        ZStack {
-            palette.cardSurface
-            palette.accent.opacity(0.07)
-            palette.textPrimary.opacity(0.04)
-        }
-    }
 
     private var stroke: some View {
         let isFocused = focusedPart != nil

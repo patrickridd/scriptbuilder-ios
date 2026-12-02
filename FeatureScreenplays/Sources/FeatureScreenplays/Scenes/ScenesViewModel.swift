@@ -38,6 +38,13 @@ public final class ScenesViewModel {
     /// `sections` is the frozen snapshot the List reads.
     @ObservationIgnored private var buckets: [Act: [Domain.Scene]] = [:]
 
+    /// The screenplay's current cast, supplied by the editor workspace so the
+    /// scene cast picker always sees characters added in the Characters tab.
+    @ObservationIgnored var castProvider: () -> [Character] = { [] }
+
+    /// Snapshot of the cast for the scene editor.
+    var cast: [Character] { castProvider() }
+
     public init(
         screenplayID: String,
         act1: [Domain.Scene],

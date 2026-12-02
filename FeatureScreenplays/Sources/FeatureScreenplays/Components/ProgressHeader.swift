@@ -25,6 +25,8 @@ struct ProgressHeader: View {
     var titleAccessibilityLabel: String = ""
     /// Focus binding owned by the parent so nudges can jump straight here.
     var titleFocus: FocusState<Bool>.Binding?
+    /// Optional view shown directly under the title (e.g. a placement chip).
+    var titleAccessory: AnyView?
     let filled: Int
     let total: Int
     /// Copy shown when every counted field has content.
@@ -35,6 +37,9 @@ struct ProgressHeader: View {
     /// Trailing glyph on the nudge: an arrow when the tap scrolls down this
     /// screen, a chevron when it pushes a whole editor.
     var nextFieldGlyph: String = "arrow.down.circle.fill"
+    /// Replaces "X of Y fields complete" (e.g. "1 of 2 sections complete")
+    /// while the ring keeps filling per field.
+    var progressText: String?
 
     private var isComplete: Bool { total > 0 && filled == total }
 
@@ -44,13 +49,14 @@ struct ProgressHeader: View {
     }
 
     private var subtitle: String {
-        isComplete ? completeText : L10n.Progress.fieldsComplete(filled, total)
+        isComplete ? completeText : (progressText ?? L10n.Progress.fieldsComplete(filled, total))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if let titleAccessory { titleAccessory }
             summaryRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +75,7 @@ struct ProgressHeader: View {
                     .foregroundStyle(isComplete ? palette.accent : palette.textMuted)
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.3), value: subtitle)
-                    .padding(.leading, 2)
+                    .padding(.leading, 8)
                 if !isComplete, let nextFieldTitle, let onNextTapped {
                     nudge(title: nextFieldTitle, action: onNextTapped)
                 }

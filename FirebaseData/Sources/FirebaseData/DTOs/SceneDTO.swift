@@ -5,6 +5,9 @@
 //  Persistence shape for a `Scene`. All keys verified against the live
 //  `Scene` model — every field name matches its Swift property name.
 //
+//  The scene-engine fields (goal/conflict/outcome/turn) and `castIDs` were
+//  added later; they decode leniently so older saves load as empty.
+//
 
 import Foundation
 
@@ -20,6 +23,18 @@ struct SceneDTO: Codable, Sendable {
     let characters: String
     let howPushesStory: String
     let notes: String
+    let goal: String
+    let conflict: String
+    let outcome: String
+    let turnFrom: String
+    let turnTo: String
+    /// `Character.uuid`s. RTDB drops empty arrays, so a missing key = no cast.
+    let castIDs: [String]
+    /// `characterEngines/{characterUUID}: {goal, conflict, outcome, disabled}`.
+    /// Missing key = no per-character engines yet.
+    let characterEngines: [String: SceneEngineDTO]
+    /// "No characters in this scene". Missing key (older saves) = false.
+    let settingOnly: Bool
 
     enum CodingKeys: String, CodingKey {
         case uuid             = "uuid"
@@ -32,13 +47,27 @@ struct SceneDTO: Codable, Sendable {
         case characters       = "characters"
         case howPushesStory   = "howPushesStory"
         case notes            = "notes"
+        case goal             = "goal"
+        case conflict         = "conflict"
+        case outcome          = "outcome"
+        case turnFrom         = "turnFrom"
+        case turnTo           = "turnTo"
+        case castIDs          = "castIDs"
+        case characterEngines = "characterEngines"
+        case settingOnly      = "settingOnly"
     }
 
     init(
         uuid: String, header: String, title: String, sceneNumber: Int,
         sceneDescription: String, dialogue: String, action: String,
-        characters: String, howPushesStory: String, notes: String
+        characters: String, howPushesStory: String, notes: String,
+        goal: String = "", conflict: String = "", outcome: String = "",
+        turnFrom: String = "", turnTo: String = "", castIDs: [String] = [],
+        characterEngines: [String: SceneEngineDTO] = [:],
+        settingOnly: Bool = false
     ) {
+        self.characterEngines = characterEngines
+        self.settingOnly = settingOnly
         self.uuid = uuid
         self.header = header
         self.title = title
@@ -49,6 +78,12 @@ struct SceneDTO: Codable, Sendable {
         self.characters = characters
         self.howPushesStory = howPushesStory
         self.notes = notes
+        self.goal = goal
+        self.conflict = conflict
+        self.outcome = outcome
+        self.turnFrom = turnFrom
+        self.turnTo = turnTo
+        self.castIDs = castIDs
     }
 
     init(from decoder: Decoder) throws {
@@ -63,5 +98,60 @@ struct SceneDTO: Codable, Sendable {
         characters       = container.lenientString(.characters)
         howPushesStory   = container.lenientString(.howPushesStory)
         notes            = container.lenientString(.notes)
+        goal             = container.lenientString(.goal)
+        conflict         = container.lenientString(.conflict)
+        outcome          = container.lenientString(.outcome)
+        turnFrom         = container.lenientString(.turnFrom)
+        turnTo           = container.lenientString(.turnTo)
+        castIDs          = Self.decodeCastIDs(from: container)
+        characterEngines = (try? container.decodeIfPresent(
+            [String: SceneEngineDTO].self, forKey: .characterEngines
+        )) ?? [:]
+        settingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .settingOnly)) ?? nil) ?? false
+    }
+
+    /// Accepts an array, or the `{index: id}` map RTDB returns for sparse
+    /// arrays; ignores anything else instead of failing the whole scene.
+    private static func decodeCastIDs(from container: KeyedDecodingContainer<CodingKeys>) -> [String] {
+        if let list = try? container.decodeIfPresent([String].self, forKey: .castIDs) {
+            return list
+        }
+        if let map = try? container.decodeIfPresent([String: String].self, forKey: .castIDs) {
+            return map.sorted { (Int($0.key) ?? 0) < (Int($1.key) ?? 0) }.map(\.value)
+        }
+        return []
+    }
+}
+
+/// One character's engine inside a scene. Never throws: bad fields read empty.
+struct SceneEngineDTO: Codable, Sendable {
+    let goal: String
+    let conflict: String
+    let outcome: String
+    let disabled: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case goal, conflict, outcome, disabled
+    }
+
+    init(goal: String, conflict: String, outcome: String, disabled: Bool) {
+        self.goal = goal
+        self.conflict = conflict
+        self.outcome = outcome
+        self.disabled = disabled
+    }
+
+    init(from decoder: Decoder) throws {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+            self.init(goal: "", conflict: "", outcome: "", disabled: false)
+            return
+        }
+        let isDisabled = ((try? container.decodeIfPresent(Bool.self, forKey: .disabled)) ?? nil) ?? false
+        self.init(
+            goal: container.lenientString(.goal),
+            conflict: container.lenientString(.conflict),
+            outcome: container.lenientString(.outcome),
+            disabled: isDisabled
+        )
     }
 }

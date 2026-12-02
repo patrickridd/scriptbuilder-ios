@@ -38,6 +38,7 @@ public struct ExpandableTextField: View {
     private let title: String
     private let prompt: String
     private let placeholder: String
+    private let placeholderHint: String?
     private let systemImage: String?
     private let allowsFullScreen: Bool
     private let focusRequest: Binding<AnyHashable?>?
@@ -50,6 +51,8 @@ public struct ExpandableTextField: View {
     ///   - title: Short section label shown above the field (e.g. "Intention").
     ///   - prompt: Longer guiding question shown beneath the title.
     ///   - placeholder: Greyed hint shown inside an empty field.
+    ///   - placeholderHint: VoiceOver hint for the empty field (e.g. "Example: …");
+    ///     defaults to the placeholder itself.
     ///   - systemImage: Optional SF Symbol shown beside the title.
     ///   - allowsFullScreen: Shows an expand button that opens a full-screen editor.
     ///   - focusRequest: A shared "please focus this field" token owned by the parent
@@ -62,6 +65,7 @@ public struct ExpandableTextField: View {
         title: String,
         prompt: String = "",
         placeholder: String = "Start writing…",
+        placeholderHint: String? = nil,
         systemImage: String? = nil,
         allowsFullScreen: Bool = true,
         focusRequest: Binding<AnyHashable?>? = nil,
@@ -75,6 +79,7 @@ public struct ExpandableTextField: View {
         self.title = title
         self.prompt = prompt
         self.placeholder = placeholder
+        self.placeholderHint = placeholderHint
         self.systemImage = systemImage
         self.allowsFullScreen = allowsFullScreen
         self.focusRequest = focusRequest
@@ -88,7 +93,7 @@ public struct ExpandableTextField: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(headerBackground)
+                .background(FieldHeaderBackground())
                 .background(headerHeightReader)
             Rectangle()
                 .fill(palette.cardStroke.opacity(0.7))
@@ -218,8 +223,29 @@ public struct ExpandableTextField: View {
         .accessibilityLabel("Expand \(title) to full screen")
     }
 
+    /// The system placeholder of a vertical `TextField` stays on one line and
+    /// truncates, so long example placeholders are drawn here instead: a
+    /// wrapping `Text` behind the field that also sizes the box while empty.
     private var editor: some View {
-        TextField(placeholder, text: $text, axis: .vertical)
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty {
+                Text(placeholder)
+                    .font(.body.italic())
+                    .foregroundStyle(palette.textMuted.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            textInput
+        }
+    }
+
+    private var textInput: some View {
+        TextField("", text: $text, axis: .vertical)
+            .accessibilityLabel(title)
+            .accessibilityHint(placeholderHint ?? placeholder)
             .font(.body)
             .foregroundStyle(palette.textPrimary)
             .tint(palette.accent)
@@ -256,16 +282,6 @@ public struct ExpandableTextField: View {
     private var fieldBackground: some View {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
             .fill(palette.cardSurface)
-    }
-
-    /// A whisper-quiet tint that separates the label band from the writing
-    /// area without turning it into a heavy toolbar.
-    private var headerBackground: some View {
-        ZStack {
-            palette.cardSurface
-            palette.accent.opacity(0.07)
-            palette.textPrimary.opacity(0.04)
-        }
     }
 
     private var fieldStroke: some View {

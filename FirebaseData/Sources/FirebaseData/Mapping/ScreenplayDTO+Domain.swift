@@ -60,8 +60,33 @@ extension SceneDTO {
             action: scene.action,
             characters: scene.characters,
             howPushesStory: scene.howPushesStory,
-            notes: scene.notes
+            notes: scene.notes,
+            goal: scene.goal,
+            conflict: scene.conflict,
+            outcome: scene.outcome,
+            turnFrom: scene.turnFrom,
+            turnTo: scene.turnTo,
+            castIDs: scene.castIDs,
+            characterEngines: Self.engineMap(scene.characterEngines),
+            settingOnly: scene.isSettingOnly
         )
+    }
+
+    /// Drops blank, switched-on engines (nothing to keep) and any key RTDB
+    /// would reject, so a malformed id can't fail the whole scene save.
+    static func engineMap(_ engines: [String: SceneCharacterEngine]) -> [String: SceneEngineDTO] {
+        let forbidden = CharacterSet(charactersIn: ".#$[]/")
+        var map: [String: SceneEngineDTO] = [:]
+        for (characterID, engine) in engines where engine.isMeaningful {
+            guard !characterID.isEmpty, characterID.rangeOfCharacter(from: forbidden) == nil else { continue }
+            map[characterID] = SceneEngineDTO(
+                goal: engine.goal,
+                conflict: engine.conflict,
+                outcome: engine.outcome,
+                disabled: engine.isDisabled
+            )
+        }
+        return map
     }
 
     func toDomain() -> Scene {
@@ -75,7 +100,22 @@ extension SceneDTO {
             action: action,
             characters: characters,
             howPushesStory: howPushesStory,
-            notes: notes
+            notes: notes,
+            goal: goal,
+            conflict: conflict,
+            outcome: outcome,
+            turnFrom: turnFrom,
+            turnTo: turnTo,
+            castIDs: castIDs,
+            characterEngines: characterEngines.mapValues { engine in
+                SceneCharacterEngine(
+                    goal: engine.goal,
+                    conflict: engine.conflict,
+                    outcome: engine.outcome,
+                    isDisabled: engine.disabled
+                )
+            },
+            isSettingOnly: settingOnly
         )
     }
 }

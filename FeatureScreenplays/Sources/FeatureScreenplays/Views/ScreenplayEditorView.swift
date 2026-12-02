@@ -145,13 +145,17 @@ final class EditorWorkspace {
         repository: repository
     )
 
-    lazy var scenes = ScenesViewModel(
-        screenplayID: screenplay.uuid,
-        act1: screenplay.act1.scenes,
-        act2: screenplay.act2.scenes,
-        act3: screenplay.act3.scenes,
-        repository: repository
-    )
+    lazy var scenes: ScenesViewModel = {
+        let model = ScenesViewModel(
+            screenplayID: screenplay.uuid,
+            act1: screenplay.act1.scenes,
+            act2: screenplay.act2.scenes,
+            act3: screenplay.act3.scenes,
+            repository: repository
+        )
+        model.castProvider = { [weak self] in self?.characters.characters ?? [] }
+        return model
+    }()
 }
 
 private enum EditorTab: Int, CaseIterable, Identifiable {

@@ -108,7 +108,7 @@ public struct FullScreenTextEditor: View {
             editorBackground
             if draft.isEmpty && !isFocused {
                 Text(placeholder)
-                    .font(.body)
+                    .font(.body.italic())
                     .foregroundStyle(palette.textMuted)
                     .padding(EdgeInsets(top: 16, leading: 13, bottom: 0, trailing: 0))
                     .allowsHitTesting(false)

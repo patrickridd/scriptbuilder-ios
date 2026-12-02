@@ -12,11 +12,15 @@ struct SceneDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: SceneDetailViewModel
     @State private var showDeleteConfirm = false
+    @State private var showHeadingSheet = false
+    @State private var showPlacementSheet = false
     @State private var focusRequest: AnyHashable?
+    @State private var selectedTab: SceneDetailTab = .plan
     @FocusState private var titleFocused: Bool
 
-    init(scene: Domain.Scene, act: Act, viewModel: ScenesViewModel) {
+    init(scene: Domain.Scene, act: Act, viewModel: ScenesViewModel, initialTab: SceneDetailTab = .plan) {
         _viewModel = State(initialValue: SceneDetailViewModel(scene: scene, act: act, viewModel: viewModel))
+        _selectedTab = State(initialValue: initialTab)
     }
 
     var body: some View {
@@ -26,17 +30,25 @@ struct SceneDetailView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         progressHeader(proxy: proxy)
-                        metadataCard
-                        sceneFields
-                        deleteButton
+                        SceneTabBar(selection: $selectedTab, progress: viewModel.progress)
+                        tabContent(proxy: proxy)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.top, 4)
+                    .padding(.bottom, 32)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
-        .navigationTitle(viewModel.navigationTitle)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { moreMenu } }
+        .sheet(isPresented: $showHeadingSheet) {
+            SceneHeadingSheet(heading: $viewModel.heading)
+        }
+        .sheet(isPresented: $showPlacementSheet) {
+            ScenePlacementSheet(act: $viewModel.act, numberText: $viewModel.sceneNumberText)
+        }
         .onAppear {
             if viewModel.shouldFocusTitle { titleFocused = true }
         }
@@ -56,147 +68,177 @@ struct SceneDetailView: View {
 
     // MARK: - Progress header
 
-    private var filledFieldCount: Int { SceneField.filledCount(for: viewModel.draft) }
-    private var totalFieldCount: Int { SceneField.scoreable.count }
-    private var nextSceneField: SceneField? { SceneField.firstUnfilled(for: viewModel.draft) }
-
+    /// The heading comes first: it counts toward progress and leads "Next up".
+    /// Each cast member with their engine on adds one step.
     private func progressHeader(proxy: ScrollViewProxy) -> some View {
-        ProgressHeader(
-            title: L10n.SceneUI.progressTitle,
-            systemImage: "film",
-            filled: filledFieldCount,
-            total: totalFieldCount,
-            completeText: L10n.SceneUI.progressComplete,
-            nextFieldTitle: nextSceneField?.title,
-            onNextTapped: {
-                guard let field = nextSceneField else { return }
-                focusRequest = AnyHashable(field)
-                withAnimation(.easeInOut(duration: 0.35)) {
-                    proxy.scrollTo(field, anchor: .top)
-                }
-            }
+        let chip = ScenePlacementChip(act: viewModel.act, number: viewModel.draft.sceneNumber) {
+            showPlacementSheet = true
+        }
+        let progress = viewModel.progress
+        // The label counts sections (tabs); the ring still fills per field.
+        let sectionsText = L10n.Outline.sectionsComplete(
+            progress.completedSections, SceneProgress.sectionTabs.count
         )
-        .padding(.horizontal, 16)
-
+        return ProgressHeader(
+            title: viewModel.navigationTitle,
+            // Clapperboard = the scene itself; the film strip belongs to the heading.
+            systemImage: "movieclapper.fill",
+            titleBinding: $viewModel.draft.title,
+            titlePlaceholder: L10n.SceneLayout.titlePlaceholder,
+            titleAccessibilityLabel: L10n.SceneLayout.titleAccessibility,
+            titleFocus: $titleFocused,
+            titleAccessory: AnyView(chip),
+            filled: progress.filled,
+            total: progress.total,
+            completeText: L10n.SceneUI.progressComplete,
+            progressText: sectionsText
+        )
+        .padding(.horizontal, 8)
     }
 
-    // MARK: - Metadata
-
-    private var metadataCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            fieldLabel(L10n.SceneUI.fieldTitle, systemImage: "textformat")
-            titleField
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 8) {
-                    fieldLabel(L10n.SceneUI.fieldAct, systemImage: "square.stack.3d.up")
-                    actPicker
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    fieldLabel(L10n.SceneUI.fieldNumber, systemImage: "number")
-                    sceneNumberField
-                }
-                .frame(width: 96)
-            }
-            fieldLabel(L10n.SceneUI.fieldHeading, systemImage: "film")
-            headingField
+    /// The tab's own progress strip and "Next up". Write has no scored
+    /// steps yet, so it shows none.
+    @ViewBuilder
+    private func sectionStrip(_ tab: SceneDetailTab, proxy: ScrollViewProxy) -> some View {
+        let progress = viewModel.progress
+        let nextStep = progress.next(on: tab)
+        SceneSectionStrip(
+            tab: tab,
+            filled: progress.filled(on: tab),
+            total: progress.total(on: tab),
+            nextTitle: nextStep.map(progress.title(of:)),
+            intro: tab == .plan ? L10n.SceneSections.planIntro : nil
+        ) {
+            guard let nextStep else { return }
+            openNext(nextStep, proxy: proxy)
         }
-        .padding(16)
-        .background(palette.cardSurface.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
     }
 
-    private var titleField: some View {
-        TextField(L10n.SceneUI.titlePlaceholder, text: $viewModel.draft.title)
-            .font(.body)
-            .focused($titleFocused)
-            .foregroundStyle(palette.textPrimary)
-            .tint(palette.accent)
-            .padding(12)
-            .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
+    /// "Next up": the step always lives on the current tab, so just focus and
+    /// scroll to it. The heading opens its sheet; an empty cast scrolls to
+    /// the cast picker.
+    private func openNext(_ step: SceneStep, proxy: ScrollViewProxy) {
+        let request: AnyHashable
+        switch step {
+        case .heading:
+            showHeadingSheet = true
+            return
+        case .field(.characters):
+            request = AnyHashable(Self.castPickerID)
+        case .field(let field):
+            request = AnyHashable(field)
+        case .engine, .turn:
+            request = AnyHashable(step)
+        }
+        focusRequest = request
+        withAnimation(.easeInOut(duration: 0.35)) {
+            proxy.scrollTo(request, anchor: .top)
+        }
     }
 
-    private var headingField: some View {
-        TextField(L10n.SceneUI.headingPlaceholder, text: $viewModel.draft.header)
-            .font(.body.monospaced())
-            .textInputAutocapitalization(.characters)
-            .autocorrectionDisabled()
-            .foregroundStyle(palette.textPrimary)
-            .tint(palette.accent)
-            .padding(12)
-            .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
-    }
+    private static let castPickerID = "scene.castPicker"
 
-    private var sceneNumberField: some View {
-        TextField("1", text: $viewModel.sceneNumberText)
-            .font(.body.weight(.semibold))
-            .keyboardType(.numberPad)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(palette.textPrimary)
-            .tint(palette.accent)
-            .padding(12)
-            .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
-    }
+    // MARK: - More menu
 
-    private var actPicker: some View {
+    /// Rarely-used scene actions live here so the page never ends on a red button.
+    private var moreMenu: some View {
         Menu {
-            ForEach(Act.allCases) { option in
-                Button {
-                    viewModel.act = option
-                } label: {
-                    Label(option.title, systemImage: "square.stack.3d.up")
-                }
+            Button { showHeadingSheet = true } label: {
+                Label(L10n.SceneLayout.editHeading, systemImage: "film")
+            }
+            Button { showPlacementSheet = true } label: {
+                Label(L10n.SceneLayout.editPlacement, systemImage: "square.stack.3d.up")
+            }
+            Divider()
+            Button(role: .destructive) { showDeleteConfirm = true } label: {
+                Label(L10n.SceneUI.deleteButton, systemImage: "trash")
             }
         } label: {
-            HStack {
-                Text(viewModel.act.title)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(palette.textPrimary)
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote)
-                    .foregroundStyle(palette.textMuted)
-            }
-            .padding(12)
-            .background(palette.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(palette.cardStroke, lineWidth: 1))
+            Image(systemName: "ellipsis")
+                .accessibilityLabel(L10n.SceneLayout.more)
         }
     }
 
-    // MARK: - Delete
+    // MARK: - Tabs
 
-    private var deleteButton: some View {
-        Button(role: .destructive) {
-            showDeleteConfirm = true
-        } label: {
-            Label(L10n.SceneUI.deleteButton, systemImage: "trash")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.red.opacity(0.85))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
+    @ViewBuilder
+    private func tabContent(proxy: ScrollViewProxy) -> some View {
+        switch selectedTab {
+        case .plan:
+            VStack(spacing: 20) {
+                sectionStrip(.plan, proxy: proxy)
+                    .padding(.leading, 2)
+                VStack(alignment: .leading, spacing: 10) {
+                    ScenePlanSectionTitle(title: L10n.SceneWrite.bigPictureTitle)
+                    VStack(spacing: 16) {
+                        SceneSluglineRow(heading: viewModel.heading) { showHeadingSheet = true }
+                        textField(.sceneDescription)
+                    }
+                }
+                SceneTurnCard(scene: $viewModel.draft, focusRequest: $focusRequest)
+                    .id(SceneStep.turn)
+                textField(
+                    .howPushesStory,
+                    title: L10n.SceneLayout.progressionTitle,
+                    prompt: L10n.SceneLayout.progressionPrompt
+                )
+                SceneRoughIdeasCard(scene: $viewModel.draft, focusRequest: $focusRequest)
+                textField(.notes, title: L10n.SceneLayout.notesOptionalTitle)
+            }
+        case .cast:
+            castTab(proxy: proxy)
+        case .write:
+            SceneWritePlaceholder(
+                heading: viewModel.heading,
+                roughIdeaCount: roughIdeaCount
+            ) {
+                withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
+            }
         }
-        .buttonStyle(.plain)
-        .padding(.top, 16)
+    }
+
+    private func castTab(proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 16) {
+            sectionStrip(.cast, proxy: proxy)
+            SceneCastCard(
+                cast: viewModel.cast,
+                isCast: { viewModel.isCast($0) },
+                onToggle: { viewModel.toggleCast($0) }
+            )
+            .id(Self.castPickerID)
+            if viewModel.castInScene.isEmpty {
+                SceneSettingOnlyControl(isSettingOnly: viewModel.draft.isSettingOnly) { isOn in
+                    viewModel.setSettingOnly(isOn)
+                }
+            }
+            SceneCharacterEnginesCard(
+                scene: $viewModel.draft,
+                castInScene: viewModel.castInScene,
+                focusRequest: $focusRequest
+            )
+            textField(.characters)
+        }
+    }
+
+    /// How many Close-Up sections have something in them.
+    private var roughIdeaCount: Int {
+        SceneField.roughIdeas.filter { $0.isFilled(in: viewModel.draft) }.count
     }
 
     // MARK: - Free-form sections
 
-    private var sceneFields: some View {
-        VStack(spacing: 14) {
-            ForEach(SceneField.allCases) { field in
-                ExpandableTextField(
-                    title: field.title,
-                    prompt: field.prompt,
-                    systemImage: field.systemImage,
-                    focusRequest: $focusRequest,
-                    focusID: AnyHashable(field),
-                    text: binding(for: field)
-                )
-                .id(field)
-            }
-        }
+    private func textField(_ field: SceneField, title: String? = nil, prompt: String? = nil) -> some View {
+        ExpandableTextField(
+            title: title ?? field.title,
+            prompt: prompt ?? field.prompt,
+            placeholder: L10n.SceneCraft.placeholder(field),
+            placeholderHint: L10n.SceneCraft.placeholderHint(field),
+            systemImage: field.systemImage,
+            focusRequest: $focusRequest,
+            focusID: AnyHashable(field),
+            text: binding(for: field)
+        )
+        .id(field)
     }
 
     /// Real state-backed bindings — hand-made `Binding(get:set:)` closures go
@@ -204,18 +246,15 @@ struct SceneDetailView: View {
     private func binding(for field: SceneField) -> Binding<String> {
         switch field {
         case .sceneDescription: return $viewModel.draft.sceneDescription
+        case .goal: return $viewModel.draft.goal
+        case .conflict: return $viewModel.draft.conflict
+        case .outcome: return $viewModel.draft.outcome
         case .characters: return $viewModel.draft.characters
         case .dialogue: return $viewModel.draft.dialogue
         case .action: return $viewModel.draft.action
         case .howPushesStory: return $viewModel.draft.howPushesStory
         case .notes: return $viewModel.draft.notes
         }
-    }
-
-    private func fieldLabel(_ text: String, systemImage: String) -> some View {
-        Label(text, systemImage: systemImage)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(palette.textPrimary)
     }
 }
 
@@ -224,17 +263,32 @@ struct SceneDetailView: View {
 #if DEBUG
 private struct SceneDetailPreview: View {
     let scene: Domain.Scene
+    var act: Act = .one
+    var initialTab: SceneDetailTab = .plan
     @State private var viewModel = ScenesPreviewData.viewModel()
 
     var body: some View {
         NavigationStack {
-            SceneDetailView(scene: scene, act: .one, viewModel: viewModel)
+            SceneDetailView(scene: scene, act: act, viewModel: viewModel, initialTab: initialTab)
         }
     }
 }
 
 #Preview("Scene Detail — Filled") {
     SceneDetailPreview(scene: ScenesPreviewData.act1[0])
+}
+
+#Preview("Scene Detail — Cast") {
+    SceneDetailPreview(scene: ScenesPreviewData.act1[0], initialTab: .cast)
+}
+
+#Preview("Scene Detail — Cast, Dark") {
+    SceneDetailPreview(scene: ScenesPreviewData.act1[1], initialTab: .cast)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Scene Detail — Nobody Cast") {
+    SceneDetailPreview(scene: ScenesPreviewData.act2[0], act: .two, initialTab: .cast)
 }
 
 #Preview("Scene Detail — Dark") {
