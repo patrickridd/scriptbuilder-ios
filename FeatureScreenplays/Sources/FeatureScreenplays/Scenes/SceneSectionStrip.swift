@@ -27,9 +27,9 @@ extension L10n {
     }
 }
 
-/// Slim progress line at the top of a scene tab: "Plan · 4 of 6", a thin bar
-/// and that tab's own "Next up". Once the tab is done it collapses to a calm
-/// "All set" line of the same height so the page doesn't jump.
+/// Slim progress line at the top of a scene tab: "Plan · 4 of 6" with that
+/// tab's own "Next up" on the same row (no bar — the header ring already shows
+/// progress). Once the tab is done the trailing side becomes a green "All set".
 struct SceneSectionStrip: View {
     @Environment(\.appPalette) private var palette
     let tab: SceneDetailTab
@@ -44,42 +44,61 @@ struct SceneSectionStrip: View {
     private var visibleIntro: String? { intro }
 
     private var isComplete: Bool { total > 0 && filled >= total }
-    private var fraction: Double { total > 0 ? Double(filled) / Double(total) : 0 }
 
     var body: some View {
-        Group {
-            if isComplete { allSetLine } else { progressBlock }
+        VStack(alignment: .leading, spacing: 4) {
+            if !isComplete, let visibleIntro { introLine(visibleIntro) }
+            statusRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 4)
         .animation(.easeInOut(duration: 0.3), value: isComplete)
     }
 
-    private var allSetLine: some View {
-        Label(L10n.SceneSections.allSet, systemImage: "checkmark.circle.fill")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color.green)
-            .frame(minHeight: 28, alignment: .leading)
-            .accessibilityLabel(L10n.SceneSections.allSetA11y(tab.title))
-            .transition(.opacity)
+    /// "Plan · 4 of 6" leading, Next up (or All set) trailing. Falls back to
+    /// stacking when a long Next up title won't fit beside the count.
+    private var statusRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                countLabel
+                trailingStatus(lineLimit: 1)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                countLabel
+                trailingStatus(lineLimit: 2)
+            }
+        }
+        .frame(minHeight: 30)
     }
 
-    private var progressBlock: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let visibleIntro { introLine(visibleIntro) }
-            HStack(spacing: 10) {
-                Text(L10n.SceneSections.tabProgress(tab.title, filled, total))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.textMuted)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .padding(.leading, 6)
-                bar
-            }
-            if let nextTitle { nudge(nextTitle) }
+    private var countLabel: some View {
+        Text(L10n.SceneSections.tabProgress(tab.title, filled, total))
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(palette.textMuted)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.leading, 6)
+    }
+
+    @ViewBuilder
+    private func trailingStatus(lineLimit: Int) -> some View {
+        if isComplete {
+            allSetLabel
+        } else if let nextTitle {
+            nudge(nextTitle, lineLimit: lineLimit)
         }
-        .animation(.easeInOut(duration: 0.3), value: visibleIntro)
-        .transition(.opacity)
+    }
+
+    private var allSetLabel: some View {
+        Label(L10n.SceneSections.allSet, systemImage: "checkmark.circle.fill")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.green)
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityLabel(L10n.SceneSections.allSetA11y(tab.title))
+            .transition(.opacity)
     }
 
     private func introLine(_ text: String) -> some View {
@@ -92,22 +111,7 @@ struct SceneSectionStrip: View {
             .transition(.opacity)
     }
 
-    private var bar: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(palette.cardStroke.opacity(0.5))
-                Capsule()
-                    .fill(palette.accent.gradient)
-                    .frame(width: max(4, proxy.size.width * fraction))
-            }
-        }
-        .frame(height: 4)
-        .padding(.trailing, 16)
-        .animation(.snappy, value: fraction)
-        .accessibilityHidden(true)
-    }
-
-    private func nudge(_ title: String) -> some View {
+    private func nudge(_ title: String, lineLimit: Int) -> some View {
         Button {
             Haptics.selection()
             onNext()
@@ -117,7 +121,9 @@ struct SceneSectionStrip: View {
                     .font(.caption2.weight(.semibold))
                 Text(L10n.Progress.nextUp(title))
                     .font(.caption.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: lineLimit == 1, vertical: true)
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.caption2)
             }
