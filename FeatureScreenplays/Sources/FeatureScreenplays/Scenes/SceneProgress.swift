@@ -91,7 +91,8 @@ struct SceneProgress {
         switch step {
         case .heading: return L10n.SceneUI.fieldHeading
         case .turn: return L10n.SceneCraft.turnTitle
-        case .field(.characters): return L10n.SceneSections.addSomeone
+        case .field(.characters):
+            return scene.isSettingOnly ? L10n.SceneSections.describeSetting : L10n.SceneSections.addSomeone
         case .field(let field): return field.title
         case .engine(let characterID):
             let character = castInScene.first { $0.uuid == characterID }

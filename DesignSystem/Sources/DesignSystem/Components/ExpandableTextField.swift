@@ -45,6 +45,8 @@ public struct ExpandableTextField: View {
     private let focusID: AnyHashable?
     private let menuItems: [MenuItem]
     private let menuLabel: String
+    /// Secondary/optional fields: one-line writing area that grows as needed.
+    private let isCompact: Bool
     @Binding private var text: String
 
     /// - Parameters:
@@ -72,8 +74,10 @@ public struct ExpandableTextField: View {
         focusID: AnyHashable? = nil,
         menuItems: [MenuItem] = [],
         menuLabel: String = "Options",
+        isCompact: Bool = false,
         text: Binding<String>
     ) {
+        self.isCompact = isCompact
         self.menuItems = menuItems
         self.menuLabel = menuLabel
         self.title = title
@@ -99,7 +103,8 @@ public struct ExpandableTextField: View {
                 .fill(palette.cardStroke.opacity(0.7))
                 .frame(height: 1)
             editor
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, isCompact ? 12 : 16)
                 .frame(minHeight: editorMinHeight, alignment: .topLeading)
         }
         .background(fieldBackground)
@@ -134,7 +139,8 @@ public struct ExpandableTextField: View {
     /// The writing area opens at 1.5x the height of the label band, then
     /// grows naturally as the writer types.
     private var editorMinHeight: CGFloat {
-        headerHeight > 0 ? headerHeight * 1.5 : 0
+        guard !isCompact else { return 0 }
+        return headerHeight > 0 ? headerHeight * 1.5 : 0
     }
 
     private var headerHeightReader: some View {

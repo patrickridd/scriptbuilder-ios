@@ -12,17 +12,48 @@ extension L10n {
             String(format: L10n.string("scene.sections.allSetA11y", default: "%@ complete"), tab)
         }
         static var addSomeone: String { L10n.string("scene.sections.addSomeone", default: "Add someone to this scene") }
+        static var describeSetting: String { L10n.string("scene.sections.describeSetting", default: "Describe the setting") }
         static var markNoCast: String { L10n.string("scene.sections.noCast", default: "No characters in this scene") }
+        static var addCharacters: String {
+            L10n.string("scene.sections.addCharacters", default: "Add characters")
+        }
+        static var addCharactersHint: String {
+            L10n.string("scene.sections.addCharactersHint", default: "Shows the cast picker again.")
+        }
         static var markNoCastHint: String {
             L10n.string("scene.sections.noCastHint", default: "Marks Cast as done for a setting-only scene.")
         }
         static var settingOnlyTitle: String { L10n.string("scene.sections.settingOnly.title", default: "Setting only") }
-        static var settingOnlyBody: String {
-            L10n.string("scene.sections.settingOnly.body", default: "No characters appear in this scene.")
+        static var settingOnlyPrompt: String {
+            L10n.string(
+                "scene.sections.settingOnly.prompt",
+                default: "No one's here. What is the setting doing in this scene?"
+            )
         }
-        static var addAnyway: String { L10n.string("scene.sections.addAnyway", default: "Add someone anyway") }
+        private static var settingOnlyExample: String {
+            L10n.string(
+                "scene.sections.settingOnly.example",
+                default: "A storm rolls over the empty harbour; the lighthouse flickers, then goes dark…"
+            )
+        }
+        static var settingOnlyPlaceholder: String {
+            L10n.format("scene.craft.example.format", default: "e.g. %@", settingOnlyExample)
+        }
+        static var settingOnlyPlaceholderHint: String {
+            L10n.format("scene.craft.example.a11y", default: "Example: %@", settingOnlyExample)
+        }
         static var planIntro: String {
             L10n.string("scene.sections.planIntro", default: "Shape the Scene")
+        }
+        static var castIntro: String {
+            L10n.string("scene.sections.castIntro", default: "Who’s in the Scene?")
+        }
+        static func intro(for tab: SceneDetailTab) -> String? {
+            switch tab {
+            case .plan: return planIntro
+            case .cast: return castIntro
+            case .write: return nil
+            }
         }
     }
 }
@@ -39,6 +70,9 @@ struct SceneSectionStrip: View {
     /// Prominent one-line guide above the progress line. Trial: always shown
     /// until the tab is complete (was: only while nothing is filled).
     var intro: String?
+    /// False for a setting-only Cast tab, where "Cast · 1 of 1" would be
+    /// meaningless — the row shows just the green "All set".
+    var showsCount: Bool = true
     let onNext: () -> Void
 
     private var visibleIntro: String? { intro }
@@ -60,15 +94,17 @@ struct SceneSectionStrip: View {
     private var statusRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                countLabel
+                if showsCount { countLabel }
                 trailingStatus(lineLimit: 1)
             }
             VStack(alignment: .leading, spacing: 6) {
-                countLabel
+                if showsCount { countLabel }
                 trailingStatus(lineLimit: 2)
             }
         }
+        .padding(.leading, showsCount ? 0 : 6)
         .frame(minHeight: 30)
+        .animation(.easeInOut(duration: 0.3), value: showsCount)
     }
 
     private var countLabel: some View {
@@ -93,7 +129,7 @@ struct SceneSectionStrip: View {
 
     private var allSetLabel: some View {
         Label(L10n.SceneSections.allSet, systemImage: "checkmark.circle.fill")
-            .font(.footnote.weight(.semibold))
+            .font(.headline)
             .foregroundStyle(Color.green)
             .lineLimit(1)
             .fixedSize()
@@ -138,14 +174,19 @@ struct SceneSectionStrip: View {
 }
 
 /// Cast tab: the quiet "No characters in this scene" link while nobody is
-/// cast, or the "Setting only" note (with undo) once it's chosen.
+/// cast, or a "Setting only" field asking what the setting is doing once it's
+/// chosen. Casting anyone from the picker clears setting-only.
 struct SceneSettingOnlyControl: View {
     @Environment(\.appPalette) private var palette
     let isSettingOnly: Bool
+    @Binding var note: String
+    var focusRequest: Binding<AnyHashable?>?
     let onChange: (Bool) -> Void
 
+    static let focusID = "scene.settingOnly.note"
+
     var body: some View {
-        if isSettingOnly { note } else { link }
+        if isSettingOnly { noteField } else { link }
     }
 
     private var link: some View {
@@ -164,48 +205,40 @@ struct SceneSettingOnlyControl: View {
         .accessibilityHint(L10n.SceneSections.markNoCastHint)
     }
 
-    private var note: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "mountain.2.fill")
-                .font(.title3)
-                .foregroundStyle(Color.green)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.SceneSections.settingOnlyTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Text(L10n.SceneSections.settingOnlyBody)
-                    .font(.footnote)
-                    .foregroundStyle(palette.textMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                undoButton
-            }
-            Spacer(minLength: 0)
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ExpandableTextField(
+                title: L10n.SceneSections.settingOnlyTitle,
+                prompt: L10n.SceneSections.settingOnlyPrompt,
+                placeholder: L10n.SceneSections.settingOnlyPlaceholder,
+                placeholderHint: L10n.SceneSections.settingOnlyPlaceholderHint,
+                systemImage: "mountain.2.fill",
+                focusRequest: focusRequest,
+                focusID: AnyHashable(Self.focusID),
+                text: $note
+            )
+            .id(Self.focusID)
+            addCharactersButton
         }
-        .padding(14)
-        .background(noteBackground)
         .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
 
-    private var undoButton: some View {
+    /// Turns setting-only off and brings the cast picker back. The note text
+    /// is kept in case they switch back.
+    private var addCharactersButton: some View {
         Button {
             Haptics.selection()
             withAnimation(.snappy) { onChange(false) }
         } label: {
-            Text(L10n.SceneSections.addAnyway)
-                .font(.footnote.weight(.semibold))
+            Label(L10n.SceneSections.addCharacters, systemImage: "person.crop.circle.badge.plus")
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.accent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(palette.accent.opacity(0.1), in: Capsule())
+                .overlay(Capsule().stroke(palette.accent.opacity(0.35), lineWidth: 1))
         }
-        .buttonStyle(.plain)
-        .padding(.top, 4)
-    }
-
-    private var noteBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(palette.cardSurface)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.green.opacity(0.35), lineWidth: 1)
-            )
+        .buttonStyle(PressableScaleStyle())
+        .accessibilityHint(L10n.SceneSections.addCharactersHint)
     }
 }

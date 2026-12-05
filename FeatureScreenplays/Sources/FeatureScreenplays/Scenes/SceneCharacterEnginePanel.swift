@@ -184,7 +184,9 @@ struct SceneCharacterEnginePanel: View {
 
     static func tint(for field: SceneField) -> Color {
         switch field {
-        case .goal: return .blue
+        // Indigo, not blue: the character avatar above uses the sky-blue accent,
+        // and a blue Goal read as part of the avatar.
+        case .goal: return .indigo
         case .conflict: return .orange
         default: return .green
         }

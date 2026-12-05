@@ -21,22 +21,40 @@ struct SceneCharacterEnginesCard: View {
     @State private var expanded: Set<String> = []
     @FocusState private var focused: EngineFocus?
 
+    /// Room left above an engine scrolled to the top, so a sliver of what's
+    /// above it (the Cast box) stays in view.
+    private nonisolated static let topScrollGap: CGFloat = 56
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            if castInScene.isEmpty {
-                emptyState
-            } else {
-                ForEach(castInScene) { character in
-                    row(for: character)
-                        .id(SceneStep.engine(character.uuid))
+        // A reader inside the content still drives the enclosing ScrollView.
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                if castInScene.isEmpty {
+                    emptyState
+                } else {
+                    ForEach(castInScene) { character in
+                        row(for: character, proxy: proxy)
+                            .id(SceneStep.engine(character.uuid))
+                            .overlay(alignment: .top) { topMarker(for: character.uuid) }
+                    }
                 }
             }
+            .sceneCardSurface()
+            .animation(.snappy(duration: 0.25), value: expanded)
+            .onChange(of: focusRequest) { _, request in applyFocus(request, proxy: proxy) }
+            .onAppear { applyFocus(focusRequest, proxy: proxy) }
         }
-        .sceneCardSurface()
-        .animation(.snappy(duration: 0.25), value: expanded)
-        .onChange(of: focusRequest) { _, request in applyFocus(request) }
-        .onAppear { applyFocus(focusRequest) }
+    }
+
+    /// Invisible point sitting `topScrollGap` above the row; scrolling it to
+    /// the top leaves that gap above the engine.
+    private func topMarker(for characterID: String) -> some View {
+        Color.clear
+            .frame(height: 1)
+            .alignmentGuide(.top) { _ in Self.topScrollGap }
+            .id(TopMarker(characterID: characterID))
+            .accessibilityHidden(true)
     }
 
     private var header: some View {
@@ -57,7 +75,7 @@ struct SceneCharacterEnginesCard: View {
     }
 
     @ViewBuilder
-    private func row(for character: Character) -> some View {
+    private func row(for character: Character, proxy: ScrollViewProxy) -> some View {
         let name = SceneCastNames.display(character)
         if scene.engine(for: character.uuid).isDisabled {
             DisabledBeatRow(
@@ -74,7 +92,7 @@ struct SceneCharacterEnginesCard: View {
                 characterID: character.uuid,
                 isExpanded: expanded.contains(character.uuid),
                 focused: $focused,
-                onToggleExpanded: { toggleExpanded(character.uuid) },
+                onToggleExpanded: { toggleExpanded(character.uuid, proxy: proxy) },
                 onDisable: {
                     withAnimation(.snappy) { setDisabled(true, for: character.uuid) }
                 }
@@ -82,12 +100,21 @@ struct SceneCharacterEnginesCard: View {
         }
     }
 
-    private func toggleExpanded(_ characterID: String) {
+    /// Opening by tap scrolls only as far as needed to show the panel
+    /// (nothing moves if it already fits). Other open panels stay open.
+    private func toggleExpanded(_ characterID: String, proxy: ScrollViewProxy) {
         Haptics.selection()
         if expanded.contains(characterID) {
             expanded.remove(characterID)
-        } else {
-            expanded.insert(characterID)
+            return
+        }
+        expanded.insert(characterID)
+        Task { @MainActor in
+            // Wait for the open animation so the full height is measured.
+            try? await Task.sleep(for: .milliseconds(280))
+            withAnimation(.easeInOut(duration: 0.3)) {
+                proxy.scrollTo(SceneStep.engine(characterID), anchor: nil)
+            }
         }
     }
 
@@ -96,18 +123,29 @@ struct SceneCharacterEnginesCard: View {
         if disabled { expanded.remove(characterID) }
     }
 
-    /// "Next up" lands here: open the character's card and focus their first blank answer.
-    private func applyFocus(_ request: AnyHashable?) {
+    /// Casting someone or "Next up" lands here: open the character's card,
+    /// scroll it near the top (so the keyboard won't cover it) and focus
+    /// their first blank answer.
+    private func applyFocus(_ request: AnyHashable?, proxy: ScrollViewProxy) {
         guard let step = request?.base as? SceneStep, case .engine(let characterID) = step else { return }
         focusRequest = nil
         expanded.insert(characterID)
         let engine = scene.engine(for: characterID)
         let field: SceneField = engine.goal.isBlankText ? .goal : (engine.conflict.isBlankText ? .conflict : .outcome)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(280))
+            withAnimation(.easeInOut(duration: 0.35)) {
+                proxy.scrollTo(TopMarker(characterID: characterID), anchor: .top)
+            }
+            try? await Task.sleep(for: .milliseconds(120))
             focused = EngineFocus(characterID: characterID, field: field)
         }
     }
+}
+
+/// Scroll target sitting a little above an engine row.
+private struct TopMarker: Hashable {
+    let characterID: String
 }
 
 /// Which answer box has the keyboard.

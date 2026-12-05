@@ -35,6 +35,8 @@ struct SceneDTO: Codable, Sendable {
     let characterEngines: [String: SceneEngineDTO]
     /// "No characters in this scene". Missing key (older saves) = false.
     let settingOnly: Bool
+    /// What the setting is doing in a setting-only scene. Missing key = "".
+    let settingNote: String
 
     enum CodingKeys: String, CodingKey {
         case uuid             = "uuid"
@@ -55,6 +57,7 @@ struct SceneDTO: Codable, Sendable {
         case castIDs          = "castIDs"
         case characterEngines = "characterEngines"
         case settingOnly      = "settingOnly"
+        case settingNote      = "settingNote"
     }
 
     init(
@@ -64,10 +67,12 @@ struct SceneDTO: Codable, Sendable {
         goal: String = "", conflict: String = "", outcome: String = "",
         turnFrom: String = "", turnTo: String = "", castIDs: [String] = [],
         characterEngines: [String: SceneEngineDTO] = [:],
-        settingOnly: Bool = false
+        settingOnly: Bool = false,
+        settingNote: String = ""
     ) {
         self.characterEngines = characterEngines
         self.settingOnly = settingOnly
+        self.settingNote = settingNote
         self.uuid = uuid
         self.header = header
         self.title = title
@@ -108,6 +113,7 @@ struct SceneDTO: Codable, Sendable {
             [String: SceneEngineDTO].self, forKey: .characterEngines
         )) ?? [:]
         settingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .settingOnly)) ?? nil) ?? false
+        settingNote      = container.lenientString(.settingNote)
     }
 
     /// Accepts an array, or the `{index: id}` map RTDB returns for sparse

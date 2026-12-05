@@ -107,7 +107,8 @@ struct SceneDetailView: View {
             filled: progress.filled(on: tab),
             total: progress.total(on: tab),
             nextTitle: nextStep.map(progress.title(of:)),
-            intro: tab == .plan ? L10n.SceneSections.planIntro : nil
+            intro: L10n.SceneSections.intro(for: tab),
+            showsCount: !(tab == .cast && viewModel.draft.isSettingOnly)
         ) {
             guard let nextStep else { return }
             openNext(nextStep, proxy: proxy)
@@ -124,10 +125,16 @@ struct SceneDetailView: View {
             showHeadingSheet = true
             return
         case .field(.characters):
-            request = AnyHashable(Self.castPickerID)
+            request = viewModel.draft.isSettingOnly
+                ? AnyHashable(SceneSettingOnlyControl.focusID)
+                : AnyHashable(Self.castPickerID)
         case .field(let field):
             request = AnyHashable(field)
-        case .engine, .turn:
+        case .engine:
+            // The engines card opens, scrolls and focuses it itself.
+            focusRequest = AnyHashable(step)
+            return
+        case .turn:
             request = AnyHashable(step)
         }
         focusRequest = request
@@ -137,6 +144,16 @@ struct SceneDetailView: View {
     }
 
     private static let castPickerID = "scene.castPicker"
+
+    /// Adding someone opens their engine and puts the cursor in their first
+    /// blank answer (the engines card handles the request, also on first appear).
+    private func castToggled(_ character: Character) {
+        let wasCast = viewModel.isCast(character)
+        viewModel.toggleCast(character)
+        guard !wasCast, viewModel.isCast(character),
+              !viewModel.draft.engine(for: character.uuid).isDisabled else { return }
+        focusRequest = AnyHashable(SceneStep.engine(character.uuid))
+    }
 
     // MARK: - More menu
 
@@ -200,23 +217,49 @@ struct SceneDetailView: View {
     private func castTab(proxy: ScrollViewProxy) -> some View {
         VStack(spacing: 16) {
             sectionStrip(.cast, proxy: proxy)
+            if viewModel.draft.isSettingOnly {
+                settingOnlyControl
+            } else {
+                castPickerGroup
+            }
+            if !viewModel.castInScene.isEmpty {
+                // Engines only make sense once someone is in the scene.
+                SceneCharacterEnginesCard(
+                    scene: $viewModel.draft,
+                    castInScene: viewModel.castInScene,
+                    focusRequest: $focusRequest
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            textField(.characters, title: L10n.SceneCraft.extrasOptionalTitle)
+                .padding(.top, 4)
+        }
+    }
+
+    /// Cast box with the "No characters" link tucked tight under it, so the
+    /// link reads as part of the box rather than the field below.
+    private var castPickerGroup: some View {
+        VStack(spacing: 8) {
             SceneCastCard(
                 cast: viewModel.cast,
                 isCast: { viewModel.isCast($0) },
-                onToggle: { viewModel.toggleCast($0) }
+                onToggle: { castToggled($0) }
             )
             .id(Self.castPickerID)
             if viewModel.castInScene.isEmpty {
-                SceneSettingOnlyControl(isSettingOnly: viewModel.draft.isSettingOnly) { isOn in
-                    viewModel.setSettingOnly(isOn)
-                }
+                settingOnlyControl
             }
-            SceneCharacterEnginesCard(
-                scene: $viewModel.draft,
-                castInScene: viewModel.castInScene,
-                focusRequest: $focusRequest
-            )
-            textField(.characters)
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private var settingOnlyControl: some View {
+        SceneSettingOnlyControl(
+            isSettingOnly: viewModel.draft.isSettingOnly,
+            note: $viewModel.draft.settingNote,
+            focusRequest: $focusRequest
+        ) { isOn in
+            viewModel.setSettingOnly(isOn)
         }
     }
 
@@ -236,6 +279,7 @@ struct SceneDetailView: View {
             systemImage: field.systemImage,
             focusRequest: $focusRequest,
             focusID: AnyHashable(field),
+            isCompact: field == .characters,
             text: binding(for: field)
         )
         .id(field)

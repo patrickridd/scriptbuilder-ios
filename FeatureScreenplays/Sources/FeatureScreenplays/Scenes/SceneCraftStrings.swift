@@ -5,6 +5,12 @@ extension L10n {
     /// Copy for the structured heading, cast picker and scene-engine cards.
     /// English fallbacks are baked in, so untranslated keys still read well.
     enum SceneCraft {
+        /// Cast tab title for the free-text extras box; it isn't scored, so it
+        /// says so. Exports keep the plain title.
+        static var extrasOptionalTitle: String {
+            L10n.string("scene.craft.extras.optionalTitle", default: "Others in Scene (optional)")
+        }
+
         static func title(_ field: SceneField) -> String {
             switch field {
             case .goal: return L10n.string("scene.craft.goal.title", default: "Goal")
@@ -89,6 +95,9 @@ extension L10n {
         // Cast
         static var castTitle: String { L10n.string("scene.craft.cast.title", default: "Cast") }
         static var castPrompt: String { L10n.string("scene.craft.cast.prompt", default: "Who's in this scene? Tap to cast them.") }
+        static var castSubtitle: String {
+            L10n.string("scene.craft.cast.subtitle", default: "Tap a character to put them in this scene.")
+        }
         static var castEmpty: String {
             L10n.string("scene.craft.cast.empty", default: "No characters yet. Add some in the Characters tab and they'll show up here.")
         }

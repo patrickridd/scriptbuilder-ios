@@ -12,32 +12,62 @@ struct SceneCastCard: View {
 
     private var selectedCount: Int { cast.filter(isCast).count }
 
+    private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+
+    /// Same anatomy as `ExpandableTextField`: tinted header band (icon,
+    /// title, subtitle), hairline, then the chips on cardSurface.
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
+        VStack(alignment: .leading, spacing: 0) {
+            headerBand
+            Rectangle()
+                .fill(palette.cardStroke.opacity(0.7))
+                .frame(height: 1)
             chips
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
+        .background(palette.cardSurface)
+        .clipShape(shape)
+        .overlay(shape.stroke(palette.cardStroke, lineWidth: 1))
     }
 
-    /// No card label here — the tab is already called "Cast", so the prompt
-    /// leads, with the cast count riding alongside it.
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(L10n.SceneCraft.castPrompt)
-                .font(.headline)
-                .foregroundStyle(palette.textMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if selectedCount > 0 {
-                Text(L10n.SceneCraft.castCount(selectedCount))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.accent.opacity(0.12), in: Capsule())
+    private var headerBand: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                fieldLabel
+                Text(L10n.SceneCraft.castSubtitle)
+                    .font(.caption)
+                    .foregroundStyle(palette.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if selectedCount > 0 { countBadge }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(FieldHeaderBackground())
+    }
+
+    private var fieldLabel: some View {
+        Label {
+            Text(L10n.SceneCraft.castTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.textPrimary)
+        } icon: {
+            Image(systemName: "person.2.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+        }
+    }
+
+    private var countBadge: some View {
+        Text(L10n.SceneCraft.castCount(selectedCount))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(palette.accent.opacity(0.12), in: Capsule())
+            .transition(.scale.combined(with: .opacity))
     }
 
     @ViewBuilder

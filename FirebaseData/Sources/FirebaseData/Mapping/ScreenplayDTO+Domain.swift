@@ -68,7 +68,8 @@ extension SceneDTO {
             turnTo: scene.turnTo,
             castIDs: scene.castIDs,
             characterEngines: Self.engineMap(scene.characterEngines),
-            settingOnly: scene.isSettingOnly
+            settingOnly: scene.isSettingOnly,
+            settingNote: scene.settingNote
         )
     }
 
@@ -115,7 +116,8 @@ extension SceneDTO {
                     isDisabled: engine.disabled
                 )
             },
-            isSettingOnly: settingOnly
+            isSettingOnly: settingOnly,
+            settingNote: settingNote
         )
     }
 }

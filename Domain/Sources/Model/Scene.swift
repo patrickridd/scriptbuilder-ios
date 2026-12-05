@@ -55,6 +55,9 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
     /// or establishing shot), so the Cast section counts as done. Casting
     /// anyone clears it.
     public var isSettingOnly: Bool
+    /// What the setting is doing in a setting-only scene ("The storm rolls
+    /// in over the empty harbour…"). Kept if the writer casts someone later.
+    public var settingNote: String
 
     public init(
         uuid: String = UUID().uuidString,
@@ -74,10 +77,12 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         turnTo: String = "",
         castIDs: [String] = [],
         characterEngines: [String: SceneCharacterEngine] = [:],
-        isSettingOnly: Bool = false
+        isSettingOnly: Bool = false,
+        settingNote: String = ""
     ) {
         self.characterEngines = characterEngines
         self.isSettingOnly = isSettingOnly
+        self.settingNote = settingNote
         self.uuid = uuid
         self.title = title
         self.sceneNumber = sceneNumber
@@ -100,7 +105,7 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         case uuid, header, title, sceneNumber, sceneDescription, dialogue, action
         case characters, howPushesStory, notes
         case goal, conflict, outcome, turnFrom, turnTo, castIDs, characterEngines
-        case isSettingOnly
+        case isSettingOnly, settingNote
     }
 
     /// Hand-written so scenes saved before a field existed still decode.
@@ -129,5 +134,6 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
             [String: SceneCharacterEngine].self, forKey: .characterEngines
         )) ?? [:]
         isSettingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .isSettingOnly)) ?? nil) ?? false
+        settingNote = text(.settingNote)
     }
 }

@@ -95,10 +95,16 @@ enum SceneField: Int, CaseIterable, Identifiable {
         !heading.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Characters counts as filled once anyone is cast, typed or picked, or
-    /// the writer marked the scene as having no characters.
+    /// Characters counts as filled once anyone is picked in the Cast box, or
+    /// the writer marked the scene as having no characters *and* described
+    /// the setting (required then). The free-text "Others in Scene
+    /// (optional)" box never counts.
     func isFilled(in scene: Scene) -> Bool {
-        if self == .characters, !scene.castIDs.isEmpty || scene.isSettingOnly { return true }
+        if self == .characters {
+            if !scene.castIDs.isEmpty { return true }
+            let note = scene.settingNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            return scene.isSettingOnly && !note.isEmpty
+        }
         return !value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
