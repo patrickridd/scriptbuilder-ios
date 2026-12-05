@@ -87,7 +87,8 @@ extension SceneDTO {
                 outcome: engine.outcome,
                 change: engine.change,
                 lines: engine.lines,
-                disabled: engine.isDisabled
+                disabled: engine.isDisabled,
+                extrasHidden: engine.extrasHidden
             )
         }
         return map
@@ -119,7 +120,8 @@ extension SceneDTO {
                     outcome: engine.outcome,
                     change: engine.change,
                     lines: engine.lines,
-                    isDisabled: engine.disabled
+                    isDisabled: engine.disabled,
+                    extrasHidden: engine.extrasHidden
                 )
             },
             isSettingOnly: settingOnly,

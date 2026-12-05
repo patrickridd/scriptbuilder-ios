@@ -143,10 +143,14 @@ struct SceneCharacterEnginePanel: View {
     private var extrasSection: some View {
         if showsExtras {
             VStack(alignment: .leading, spacing: 10) {
+                if !SceneEngineExtras.hasText(engine) {
+                    SceneEngineExtrasLink(isHide: true, action: hideExtras)
+                        .padding(.bottom, 10)
+                }
                 changeBlock
                 linesBlock
             }
-            .padding(.top, 14)
+            .padding(.top, 12)
             .transition(.opacity.combined(with: .move(edge: .top)))
         } else {
             SceneEngineExtrasLink(action: openExtrasEarly)
@@ -159,13 +163,29 @@ struct SceneCharacterEnginePanel: View {
         SceneEngineExtras.isEarned(scoredEngine ?? engine)
     }
 
+    /// Written bonus text always shows; otherwise a saved "Hide" wins over
+    /// being earned or opened early.
     private var showsExtras: Bool {
-        extrasRevealed || extrasEarned || SceneEngineExtras.hasText(engine)
+        if SceneEngineExtras.hasText(engine) { return true }
+        guard !engine.extrasHidden else { return false }
+        return extrasRevealed || extrasEarned
+    }
+
+    private func hideExtras() {
+        Haptics.selection()
+        focused.wrappedValue = nil
+        withAnimation(.snappy) {
+            extrasRevealed = false
+            engine.extrasHidden = true
+        }
     }
 
     private func openExtrasEarly() {
         Haptics.selection()
-        withAnimation(.snappy) { extrasRevealed = true }
+        withAnimation(.snappy) {
+            extrasRevealed = true
+            engine.extrasHidden = false
+        }
         let focusKey = EngineFocus(characterID: characterID, field: .outcome, isChange: true)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))

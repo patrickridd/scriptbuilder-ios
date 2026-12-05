@@ -141,9 +141,11 @@ struct SceneEngineDTO: Codable, Sendable {
     /// "Lines to Land" for this character (optional; missing = none).
     let lines: String
     let disabled: Bool
+    /// Writer tucked the bonus fields away (missing = shown as usual).
+    let extrasHidden: Bool
 
     enum CodingKeys: String, CodingKey {
-        case goal, conflict, verdict, outcome, change, lines, disabled
+        case goal, conflict, verdict, outcome, change, lines, disabled, extrasHidden
     }
 
     init(
@@ -153,7 +155,8 @@ struct SceneEngineDTO: Codable, Sendable {
         outcome: String,
         change: String = "",
         lines: String = "",
-        disabled: Bool
+        disabled: Bool,
+        extrasHidden: Bool = false
     ) {
         self.goal = goal
         self.conflict = conflict
@@ -162,6 +165,7 @@ struct SceneEngineDTO: Codable, Sendable {
         self.change = change
         self.lines = lines
         self.disabled = disabled
+        self.extrasHidden = extrasHidden
     }
 
     init(from decoder: Decoder) throws {
@@ -171,6 +175,7 @@ struct SceneEngineDTO: Codable, Sendable {
         }
         let isDisabled = ((try? container.decodeIfPresent(Bool.self, forKey: .disabled)) ?? nil) ?? false
         let verdict = container.lenientString(.verdict)
+        let extrasHidden = ((try? container.decodeIfPresent(Bool.self, forKey: .extrasHidden)) ?? nil) ?? false
         self.init(
             goal: container.lenientString(.goal),
             conflict: container.lenientString(.conflict),
@@ -178,7 +183,8 @@ struct SceneEngineDTO: Codable, Sendable {
             outcome: container.lenientString(.outcome),
             change: container.lenientString(.change),
             lines: container.lenientString(.lines),
-            disabled: isDisabled
+            disabled: isDisabled,
+            extrasHidden: extrasHidden
         )
     }
 }

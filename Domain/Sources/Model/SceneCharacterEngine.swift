@@ -33,6 +33,10 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
     public var lines: String
     /// Switched off by the writer: hidden from progress, Next up and export.
     public var isDisabled: Bool
+    /// The writer tucked Change & Lines away with "Hide". Remembered until
+    /// they reopen them with the "+ Change & Lines" link. Only applies while
+    /// both are empty — written bonus text always shows.
+    public var extrasHidden: Bool
 
     public init(
         goal: String = "",
@@ -41,7 +45,8 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
         outcome: String = "",
         change: String = "",
         lines: String = "",
-        isDisabled: Bool = false
+        isDisabled: Bool = false,
+        extrasHidden: Bool = false
     ) {
         self.goal = goal
         self.conflict = conflict
@@ -50,10 +55,11 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
         self.change = change
         self.lines = lines
         self.isDisabled = isDisabled
+        self.extrasHidden = extrasHidden
     }
 
     private enum CodingKeys: String, CodingKey {
-        case goal, conflict, verdict, outcome, change, lines, isDisabled
+        case goal, conflict, verdict, outcome, change, lines, isDisabled, extrasHidden
     }
 
     public init(from decoder: Decoder) throws {
@@ -68,14 +74,16 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
         change = text(.change)
         lines = text(.lines)
         isDisabled = (try? container.decodeIfPresent(Bool.self, forKey: .isDisabled)) ?? false
+        extrasHidden = (try? container.decodeIfPresent(Bool.self, forKey: .extrasHidden)) ?? false
     }
 
     private static func isBlank(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Outcome counts once Yes / No is picked; the "why" is extra detail.
-    public var hasOutcome: Bool { verdict != nil }
+    /// Outcome has two halves: Yes / No and the "why". It counts once both
+    /// are in.
+    public var hasOutcome: Bool { verdict != nil && !Self.isBlank(outcome) }
 
     private var answered: [Bool] { [!Self.isBlank(goal), !Self.isBlank(conflict), hasOutcome] }
 
@@ -94,8 +102,9 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
     /// How many of the three answers are filled in.
     public var filledCount: Int { answered.filter { $0 }.count }
 
-    /// Worth persisting: has text, or was deliberately switched off.
-    public var isMeaningful: Bool { !isEmpty || isDisabled }
+    /// Worth persisting: has text, was switched off, or had its bonus
+    /// fields hidden.
+    public var isMeaningful: Bool { !isEmpty || isDisabled || extrasHidden }
 }
 
 public extension Scene {

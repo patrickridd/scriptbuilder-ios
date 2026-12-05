@@ -21,18 +21,19 @@ enum SceneEngineExtras {
     }
 }
 
-/// Small grey "+ Change & Lines (bonus)" link under Outcome that opens the
-/// bonus fields early.
+/// Small grey link under Outcome: "+ Change & Lines (Bonus)" opens the bonus
+/// fields early; "– Hide Change & Lines" tucks empty ones away again.
 struct SceneEngineExtrasLink: View {
     @Environment(\.appPalette) private var palette
+    var isHide = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: "plus")
+                Image(systemName: isHide ? "minus" : "plus")
                     .font(.caption2.weight(.bold))
-                Text(L10n.SceneEngineCopy.extrasLink)
+                Text(isHide ? L10n.SceneEngineCopy.extrasHideLink : L10n.SceneEngineCopy.extrasLink)
                     .font(.footnote.weight(.medium))
             }
             .foregroundStyle(palette.textMuted)
@@ -40,7 +41,7 @@ struct SceneEngineExtrasLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.SceneEngineCopy.extrasLinkA11y)
+        .accessibilityLabel(isHide ? L10n.SceneEngineCopy.extrasHideA11y : L10n.SceneEngineCopy.extrasLinkA11y)
     }
 }
 
@@ -69,5 +70,11 @@ extension L10n.SceneEngineCopy {
     }
     static var extrasLinkA11y: String {
         L10n.string("scene.engine.extras.linkA11y", default: "Add Change and Lines to Land, bonus")
+    }
+    static var extrasHideLink: String {
+        L10n.string("scene.engine.extras.hideLink", default: "Hide Change & Lines")
+    }
+    static var extrasHideA11y: String {
+        L10n.string("scene.engine.extras.hideA11y", default: "Hide Change and Lines to Land")
     }
 }
