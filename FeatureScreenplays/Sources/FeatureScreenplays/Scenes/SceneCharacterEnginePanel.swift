@@ -254,7 +254,7 @@ struct SceneCharacterEnginePanel: View {
                 .font(.body)
                 .foregroundStyle(palette.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 verdictButton(.gotIt)
                 verdictButton(.missesIt)
             }
@@ -274,14 +274,15 @@ struct SceneCharacterEnginePanel: View {
         let isSelected = engine.verdict == verdict
         let tint = Self.verdictTint(verdict)
         let title = L10n.SceneEngineCopy.verdictTitle(verdict)
+        let size = VerdictSize(isSelected: isSelected, hasPick: engine.verdict != nil)
         return Button {
             pickVerdict(verdict)
         } label: {
             Label(title, systemImage: verdict == .gotIt ? "checkmark" : "xmark")
-                .font(.footnote.weight(.semibold))
+                .font(size.font)
                 .foregroundStyle(isSelected ? Color.white : tint)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 32)
+                .padding(.horizontal, size.horizontalPadding)
+                .frame(minHeight: size.height)
                 .background(isSelected ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.1)), in: Capsule())
                 .overlay(Capsule().stroke(tint.opacity(isSelected ? 0 : 0.35), lineWidth: 1))
                 .contentShape(Capsule())
@@ -294,6 +295,30 @@ struct SceneCharacterEnginePanel: View {
 
     /// Tapping the picked answer again clears it. A fresh pick with no
     /// "why" yet drops the cursor straight into the field.
+    /// Equal while nothing is picked; once one is, the pick grows a
+    /// little and the other steps back.
+    private struct VerdictSize {
+        let font: Font
+        let height: CGFloat
+        let horizontalPadding: CGFloat
+
+        init(isSelected: Bool, hasPick: Bool) {
+            if !hasPick {
+                font = .footnote.weight(.semibold)
+                height = 32
+                horizontalPadding = 16
+            } else if isSelected {
+                font = .subheadline.weight(.semibold)
+                height = 38
+                horizontalPadding = 20
+            } else {
+                font = .caption.weight(.semibold)
+                height = 28
+                horizontalPadding = 12
+            }
+        }
+    }
+
     private func pickVerdict(_ verdict: OutcomeVerdict) {
         Haptics.selection()
         let newValue: OutcomeVerdict? = engine.verdict == verdict ? nil : verdict
