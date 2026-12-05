@@ -132,32 +132,36 @@ struct SceneCharacterEnginePanel: View {
             Divider().overlay(palette.cardStroke).padding(.vertical, 12)
             engineSwitch
         }
-        .animation(.snappy, value: showsExtras)
+        .animation(Self.extrasAnimation, value: showsExtras)
     }
 
     // MARK: Bonus fields
 
     /// Change + Lines to Land once earned, opened early, or already written;
     /// otherwise the "+ Change & Lines (bonus)" link.
-    @ViewBuilder
+    /// One link that flips between "+" and "–" in place, with the fields
+    /// fading in underneath while the card grows — nothing slides.
     private var extrasSection: some View {
-        if showsExtras {
-            VStack(alignment: .leading, spacing: 10) {
-                if !SceneEngineExtras.hasText(engine) {
-                    SceneEngineExtrasLink(isHide: true, action: hideExtras)
-                        .padding(.bottom, 10)
-                }
-                changeBlock
-                linesBlock
+        let hasText = SceneEngineExtras.hasText(engine)
+        let isOpen = showsExtras
+        return VStack(alignment: .leading, spacing: 0) {
+            if !hasText {
+                SceneEngineExtrasLink(isHide: isOpen, action: isOpen ? hideExtras : openExtrasEarly)
             }
-            .padding(.top, 12)
-            .transition(.opacity.combined(with: .move(edge: .top)))
-        } else {
-            SceneEngineExtrasLink(action: openExtrasEarly)
-                .padding(.top, 12)
+            if isOpen {
+                VStack(alignment: .leading, spacing: 10) {
+                    changeBlock
+                    linesBlock
+                }
+                .padding(.top, hasText ? 0 : 20)
                 .transition(.opacity)
+            }
         }
+        .padding(.top, 12)
     }
+
+    /// Single, bounce-free curve for every bonus open/close.
+    static let extrasAnimation = Animation.smooth(duration: 0.3)
 
     private var extrasEarned: Bool {
         SceneEngineExtras.isEarned(scoredEngine ?? engine)
@@ -173,22 +177,29 @@ struct SceneCharacterEnginePanel: View {
 
     private func hideExtras() {
         Haptics.selection()
+        // Let the keyboard start closing first so the collapse and the
+        // keyboard never fight over the scroll position.
+        let hadFocus = focused.wrappedValue != nil
         focused.wrappedValue = nil
-        withAnimation(.snappy) {
-            extrasRevealed = false
-            engine.extrasHidden = true
+        Task { @MainActor in
+            if hadFocus { try? await Task.sleep(for: .milliseconds(250)) }
+            withAnimation(Self.extrasAnimation) {
+                extrasRevealed = false
+                engine.extrasHidden = true
+            }
         }
     }
 
     private func openExtrasEarly() {
         Haptics.selection()
-        withAnimation(.snappy) {
+        withAnimation(Self.extrasAnimation) {
             extrasRevealed = true
             engine.extrasHidden = false
         }
+        // Bring the keyboard up only once the fields have settled.
         let focusKey = EngineFocus(characterID: characterID, field: .outcome, isChange: true)
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(for: .milliseconds(350))
             focused.wrappedValue = focusKey
         }
     }
