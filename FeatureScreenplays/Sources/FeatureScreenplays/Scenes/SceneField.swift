@@ -83,10 +83,11 @@ enum SceneField: Int, CaseIterable, Identifiable {
     }
 
     /// The sections that count toward a scene's completion. `notes` is a
-    /// free-form scratchpad and the scene-wide engine is legacy, so both are
-    /// excluded; each cast member's engine is scored by `SceneProgress`.
+    /// free-form scratchpad, Lines to Land is optional (per engine, never
+    /// scored) and the scene-wide engine is legacy, so all are excluded;
+    /// each cast member's engine is scored by `SceneProgress`.
     static var scoreable: [SceneField] {
-        allCases.filter { $0 != .notes && !engine.contains($0) }
+        allCases.filter { $0 != .notes && $0 != .dialogue && !engine.contains($0) }
     }
 
     // MARK: - Heading
@@ -105,14 +106,6 @@ enum SceneField: Int, CaseIterable, Identifiable {
             if !scene.castIDs.isEmpty { return true }
             let note = scene.settingNote.trimmingCharacters(in: .whitespacesAndNewlines)
             return scene.isSettingOnly && !note.isEmpty
-        }
-        if self == .dialogue {
-            // Any cast member with a line (engine on). Older unassigned lines
-            // are optional and never count.
-            return scene.castIDs.contains { characterID in
-                let engine = scene.engine(for: characterID)
-                return !engine.isDisabled && engine.hasLines
-            }
         }
         return !value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

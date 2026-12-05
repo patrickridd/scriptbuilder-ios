@@ -401,7 +401,6 @@ extension L10n.SceneEngineCopy {
         L10n.format("scene.engine.lines.prompt", default: "What does %@ need to say?", name)
     }
     static var optionalTag: String { L10n.string("scene.engine.lines.optional", default: "(optional)") }
-    static var linesNextUp: String { L10n.string("scene.engine.lines.nextUp", default: "Give someone a line") }
     static var unassignedTitle: String { L10n.string("scene.engine.lines.unassigned.optionalTitle", default: "Unassigned Lines (optional)") }
     static var unassignedPrompt: String {
         L10n.string(

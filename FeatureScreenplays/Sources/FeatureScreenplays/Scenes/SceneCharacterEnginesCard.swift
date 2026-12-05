@@ -130,18 +130,9 @@ struct SceneCharacterEnginesCard: View {
     /// scroll it near the top (so the keyboard won't cover it) and focus
     /// their first blank answer.
     private func applyFocus(_ request: AnyHashable?, proxy: ScrollViewProxy) {
-        let characterID: String
-        let field: SceneField
-        if let linesRequest = request?.base as? EngineLinesRequest {
-            characterID = linesRequest.characterID
-            field = .dialogue
-        } else if let step = request?.base as? SceneStep, case .engine(let engineID) = step {
-            characterID = engineID
-            let engine = scene.engine(for: engineID)
-            field = engine.goal.isBlankText ? .goal : (engine.conflict.isBlankText ? .conflict : .outcome)
-        } else {
-            return
-        }
+        guard let step = request?.base as? SceneStep, case .engine(let characterID) = step else { return }
+        let engine = scene.engine(for: characterID)
+        let field: SceneField = engine.goal.isBlankText ? .goal : (engine.conflict.isBlankText ? .conflict : .outcome)
         focusRequest = nil
         expanded.insert(characterID)
         Task { @MainActor in
@@ -157,11 +148,6 @@ struct SceneCharacterEnginesCard: View {
 
 /// Scroll target sitting a little above an engine row.
 private struct TopMarker: Hashable {
-    let characterID: String
-}
-
-/// "Next up" for Lines to Land: open this character's engine on their lines.
-struct EngineLinesRequest: Hashable {
     let characterID: String
 }
 

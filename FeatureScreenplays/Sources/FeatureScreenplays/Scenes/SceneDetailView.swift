@@ -130,11 +130,6 @@ struct SceneDetailView: View {
             request = viewModel.draft.isSettingOnly
                 ? AnyHashable(SceneSettingOnlyControl.focusID)
                 : AnyHashable(Self.castPickerID)
-        case .field(.dialogue):
-            // Lines live in each engine: open the first one on its lines.
-            guard let first = viewModel.progress.engineCharacters.first else { return }
-            focusRequest = AnyHashable(EngineLinesRequest(characterID: first.uuid))
-            return
         case .field(let field):
             request = AnyHashable(field)
         case .engine:
