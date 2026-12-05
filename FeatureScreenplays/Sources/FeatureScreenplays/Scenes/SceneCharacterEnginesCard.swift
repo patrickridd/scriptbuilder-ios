@@ -18,6 +18,8 @@ struct SceneCharacterEnginesCard: View {
     @Binding var scene: Domain.Scene
     let castInScene: [Character]
     @Binding var focusRequest: AnyHashable?
+    /// The scene as progress scores it (trails typing); drives the badges.
+    var scoredScene: Domain.Scene?
     @State private var expanded: Set<String> = []
     @FocusState private var focused: EngineFocus?
 
@@ -89,6 +91,7 @@ struct SceneCharacterEnginesCard: View {
             SceneCharacterEnginePanel(
                 name: name,
                 engine: $scene[engineOf: character.uuid],
+                scoredEngine: scoredScene?.engine(for: character.uuid),
                 characterID: character.uuid,
                 isExpanded: expanded.contains(character.uuid),
                 focused: $focused,

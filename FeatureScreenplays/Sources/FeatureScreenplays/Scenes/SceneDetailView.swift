@@ -53,6 +53,8 @@ struct SceneDetailView: View {
             if viewModel.shouldFocusTitle { titleFocused = true }
         }
         .onDisappear { Task { await viewModel.flush() } }
+        // A field counts as done once the writer leaves it.
+        .onEndEditing { viewModel.commitScore() }
         // Fully custom pop-up so every destructive action shares one look.
         .deleteDialog(
             isPresented: $showDeleteConfirm,
@@ -227,7 +229,8 @@ struct SceneDetailView: View {
                 SceneCharacterEnginesCard(
                     scene: $viewModel.draft,
                     castInScene: viewModel.castInScene,
-                    focusRequest: $focusRequest
+                    focusRequest: $focusRequest,
+                    scoredScene: viewModel.scoredDraft
                 )
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }

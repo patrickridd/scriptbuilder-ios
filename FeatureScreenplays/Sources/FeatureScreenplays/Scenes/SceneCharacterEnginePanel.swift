@@ -8,6 +8,9 @@ struct SceneCharacterEnginePanel: View {
     @Environment(\.appPalette) private var palette
     let name: String
     @Binding var engine: SceneCharacterEngine
+    /// What the badge shows: the engine as progress scores it, so "2 of 3"
+    /// moves when the writer finishes an answer, not on its first letter.
+    var scoredEngine: SceneCharacterEngine?
     let characterID: String
     let isExpanded: Bool
     var focused: FocusState<EngineFocus?>.Binding
@@ -85,13 +88,14 @@ struct SceneCharacterEnginePanel: View {
 
     @ViewBuilder
     private var progressBadge: some View {
-        if engine.isComplete {
+        let shown = scoredEngine ?? engine
+        if shown.isComplete {
             Image(systemName: "checkmark.circle.fill")
                 .font(.subheadline)
                 .foregroundStyle(.green)
                 .accessibilityLabel(L10n.SceneEngineCopy.complete)
         } else {
-            Text(L10n.SceneEngineCopy.progress(engine.filledCount))
+            Text(L10n.SceneEngineCopy.progress(shown.filledCount))
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(palette.accent)
                 .padding(.horizontal, 7)

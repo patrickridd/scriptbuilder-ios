@@ -12,7 +12,19 @@ final class SceneDetailViewModel {
 
     /// The live working copy the form binds to. Mutating any field schedules a
     /// debounced save automatically via `didSet`.
-    var draft: Scene { didSet { scheduleSave() } }
+    var draft: Scene {
+        didSet {
+            scheduleSave()
+            noteScoredEdit()
+        }
+    }
+
+    /// The copy progress is scored on. It trails `draft` while the writer is
+    /// typing, so a field only counts once they leave it (or pause), never on
+    /// the first keystroke. See `SceneDetailViewModel+Scoring`.
+    var scoredDraft: Scene
+    @ObservationIgnored var scoreTask: Task<Void, Never>?
+    @ObservationIgnored let scorePause: Duration
 
     /// Structured slugline the heading builder edits. Kept as its own state
     /// (not a computed lens over `draft.header`) so half-typed locations keep
@@ -57,14 +69,17 @@ final class SceneDetailViewModel {
 
     /// Characters in the scene, in the order they were cast. Engines of
     /// removed characters stay in the draft so re-casting restores them.
-    var castInScene: [Character] {
+    var castInScene: [Character] { castInScene(of: draft) }
+
+    func castInScene(of scene: Scene) -> [Character] {
         let byID = Dictionary(cast.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        return draft.castIDs.compactMap { byID[$0] }
+        return scene.castIDs.compactMap { byID[$0] }
     }
 
-    /// Completion for the ring, the tab checkmarks and "Next up".
+    /// Completion for the ring, the tab checkmarks and "Next up" — scored on
+    /// `scoredDraft`, so it settles when the writer finishes a field.
     var progress: SceneProgress {
-        SceneProgress(scene: draft, heading: heading, castInScene: castInScene)
+        SceneProgress(scene: scoredDraft, heading: heading, castInScene: castInScene(of: scoredDraft))
     }
 
     /// The act this scene belongs to. Changing it relocates the scene across
@@ -88,15 +103,18 @@ final class SceneDetailViewModel {
         scene: Scene,
         act: Act,
         viewModel: ScenesViewModel,
-        debounce: Duration = .milliseconds(500)
+        debounce: Duration = .milliseconds(500),
+        scorePause: Duration = .milliseconds(1500)
     ) {
         self.viewModel = viewModel
         self.debounce = debounce
+        self.scorePause = scorePause
         var migrated = scene
         // Old scenes had one scene-wide engine; it moves to the first cast
         // member (saved with the next edit, and idempotent until then).
         migrated.adoptLegacyEngine(liveCastIDs: Set(viewModel.cast.map(\.uuid)))
         self.draft = migrated
+        self.scoredDraft = migrated
         self.heading = SceneHeading(parsing: scene.header)
         self.act = act
     }
