@@ -292,7 +292,8 @@ struct SceneDetailView: View {
             systemImage: field.systemImage,
             focusRequest: $focusRequest,
             focusID: AnyHashable(field),
-            isCompact: field == .characters,
+            // Bonus fields on the Cast tab get the short, grow-as-you-type box.
+            isCompact: field == .characters || field == .dialogue,
             text: binding(for: field)
         )
         .id(field)
