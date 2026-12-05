@@ -8,7 +8,7 @@ extension L10n {
         /// Cast tab title for the free-text extras box; it isn't scored, so it
         /// says so. Exports keep the plain title.
         static var extrasOptionalTitle: String {
-            L10n.string("scene.craft.extras.optionalTitle", default: "Others in Scene (optional)")
+            L10n.string("scene.craft.extras.bonusTitle", default: "Others in Scene (Bonus)")
         }
 
         static func title(_ field: SceneField) -> String {
@@ -170,7 +170,7 @@ extension L10n {
         static var tabsA11y: String { L10n.string("scene.layout.tabsA11y", default: "Scene section") }
         /// Plan-tab title only; exports keep the plain "Notes" header.
         static var notesOptionalTitle: String {
-            L10n.string("scene.layout.notes.optionalTitle", default: "Notes (optional)")
+            L10n.string("scene.layout.notes.bonusTitle", default: "Notes (Bonus)")
         }
         static var progressionTitle: String {
             L10n.string("scene.layout.progression.title", default: "Why It Matters")

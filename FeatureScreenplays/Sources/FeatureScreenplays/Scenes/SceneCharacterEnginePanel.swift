@@ -16,6 +16,9 @@ struct SceneCharacterEnginePanel: View {
     var focused: FocusState<EngineFocus?>.Binding
     let onToggleExpanded: () -> Void
     let onDisable: () -> Void
+    /// Set when the bonus fields were opened early or earned; never reset
+    /// while the panel lives, so they don't vanish mid-edit.
+    @State private var extrasRevealed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -31,6 +34,10 @@ struct SceneCharacterEnginePanel: View {
         .background(palette.cardSurface, in: panelShape)
         .clipShape(panelShape)
         .overlay(panelShape.stroke(palette.cardStroke, lineWidth: 1))
+        // Once shown, the bonus fields stay for the rest of the visit.
+        .onChange(of: extrasEarned, initial: true) { _, earned in
+            if earned { extrasRevealed = true }
+        }
     }
 
     /// Hairline under the header band, then the answers — same split as an
@@ -121,12 +128,48 @@ struct SceneCharacterEnginePanel: View {
             step(.goal, prompt: L10n.SceneEngineCopy.goalPrompt(name), text: $engine.goal, isLast: false)
             step(.conflict, prompt: L10n.SceneEngineCopy.conflictPrompt(name), text: $engine.conflict, isLast: false)
             stepRow(.outcome, isLast: true) { outcomeContent }
-            changeBlock
-                .padding(.top, 14)
-            linesBlock
-                .padding(.top, 10)
+            extrasSection
             Divider().overlay(palette.cardStroke).padding(.vertical, 12)
             engineSwitch
+        }
+        .animation(.snappy, value: showsExtras)
+    }
+
+    // MARK: Bonus fields
+
+    /// Change + Lines to Land once earned, opened early, or already written;
+    /// otherwise the "+ Change & Lines (bonus)" link.
+    @ViewBuilder
+    private var extrasSection: some View {
+        if showsExtras {
+            VStack(alignment: .leading, spacing: 10) {
+                changeBlock
+                linesBlock
+            }
+            .padding(.top, 14)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        } else {
+            SceneEngineExtrasLink(action: openExtrasEarly)
+                .padding(.top, 12)
+                .transition(.opacity)
+        }
+    }
+
+    private var extrasEarned: Bool {
+        SceneEngineExtras.isEarned(scoredEngine ?? engine)
+    }
+
+    private var showsExtras: Bool {
+        extrasRevealed || extrasEarned || SceneEngineExtras.hasText(engine)
+    }
+
+    private func openExtrasEarly() {
+        Haptics.selection()
+        withAnimation(.snappy) { extrasRevealed = true }
+        let focusKey = EngineFocus(characterID: characterID, field: .outcome, isChange: true)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            focused.wrappedValue = focusKey
         }
     }
 
@@ -251,7 +294,7 @@ struct SceneCharacterEnginePanel: View {
         let showsWhy = engine.verdict != nil
         return VStack(alignment: .leading, spacing: 10) {
             Text(L10n.SceneEngineCopy.outcomePrompt(name))
-                .font(.body)
+                .font(.caption)
                 .foregroundStyle(palette.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .center, spacing: 8) {
@@ -265,6 +308,7 @@ struct SceneCharacterEnginePanel: View {
                     field: .outcome,
                     tint: Self.tint(for: .outcome)
                 )
+                .padding(.top, 10)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -388,26 +432,6 @@ struct SceneCharacterEnginePanel: View {
 
     /// Teal for the optional "Change" — clear of indigo, orange, green and pink.
     static let changeTint = Color.teal
-}
-
-extension L10n.SceneEngineCopy {
-    /// "Change" inside a character's engine (English first).
-    static var changeTitle: String { L10n.string("scene.engine.change.title", default: "Change") }
-    static func changePrompt(_ name: String) -> String {
-        L10n.format("scene.engine.change.prompt", default: "How does this change %@?", name)
-    }
-    /// Lines to Land inside a character's engine (English first).
-    static func linesPrompt(_ name: String) -> String {
-        L10n.format("scene.engine.lines.prompt", default: "What does %@ need to say?", name)
-    }
-    static var optionalTag: String { L10n.string("scene.engine.lines.optional", default: "(optional)") }
-    static var unassignedTitle: String { L10n.string("scene.engine.lines.unassigned.optionalTitle", default: "Unassigned Lines (optional)") }
-    static var unassignedPrompt: String {
-        L10n.string(
-            "scene.engine.lines.unassigned.prompt",
-            default: "Written before lines belonged to characters. Move them into someone's engine, then clear this."
-        )
-    }
 }
 
 // MARK: - Previews
