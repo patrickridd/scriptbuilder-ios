@@ -36,16 +36,19 @@ struct SceneProgress {
     }
 
     /// Writing order follows the page: heading, description, the Turn, then
-    /// the other sections, with the engines right after the cast is chosen.
+    /// the other sections, with the engines right after the cast is chosen
+    /// and Lines to Land after the engines. Lines only count once someone
+    /// with an engine is in the scene (setting-only scenes have none).
     var orderedSteps: [SceneStep] {
         var steps: [SceneStep] = [.heading]
-        for field in SceneField.scoreable {
+        for field in SceneField.scoreable where field != .dialogue {
             steps.append(.field(field))
             if field == .sceneDescription {
                 steps.append(.turn)
             }
             if field == .characters {
                 steps += engineCharacters.map { .engine($0.uuid) }
+                if !engineCharacters.isEmpty { steps.append(.field(.dialogue)) }
             }
         }
         return steps
@@ -93,6 +96,7 @@ struct SceneProgress {
         case .turn: return L10n.SceneCraft.turnTitle
         case .field(.characters):
             return scene.isSettingOnly ? L10n.SceneSections.describeSetting : L10n.SceneSections.addSomeone
+        case .field(.dialogue): return L10n.SceneEngineCopy.linesNextUp
         case .field(let field): return field.title
         case .engine(let characterID):
             let character = castInScene.first { $0.uuid == characterID }

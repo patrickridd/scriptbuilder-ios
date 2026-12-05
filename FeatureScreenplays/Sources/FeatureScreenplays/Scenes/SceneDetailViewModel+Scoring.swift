@@ -17,7 +17,10 @@ extension SceneDetailViewModel {
         let structureChanged = draft.castIDs != scoredDraft.castIDs
             || draft.isSettingOnly != scoredDraft.isSettingOnly
             || engineSwitches(of: draft) != engineSwitches(of: scoredDraft)
-        if structureChanged || !scoredMarks.isSubset(of: liveMarks) {
+        if verdicts(of: draft) != verdicts(of: scoredDraft) {
+            // A Yes / No tap is a finished answer — score it right away.
+            commitScore(celebrate: true)
+        } else if structureChanged || !scoredMarks.isSubset(of: liveMarks) {
             commitScore(celebrate: false)
         } else if liveMarks == scoredMarks {
             scoreTask?.cancel()
@@ -58,8 +61,8 @@ extension SceneDetailViewModel {
         var result = Set(progress.orderedSteps.filter(progress.isDone).map { String(describing: $0) })
         for character in cast {
             let engine = scene.engine(for: character.uuid)
-            let answers = [engine.goal, engine.conflict, engine.outcome]
-            for (index, answer) in answers.enumerated() where !answer.isBlankText {
+            let answers = [!engine.goal.isBlankText, !engine.conflict.isBlankText, engine.hasOutcome]
+            for (index, answered) in answers.enumerated() where answered {
                 result.insert("answer.\(character.uuid).\(index)")
             }
         }
@@ -68,6 +71,10 @@ extension SceneDetailViewModel {
 
     private func engineSwitches(of scene: Domain.Scene) -> [Bool] {
         castInScene(of: scene).map { scene.engine(for: $0.uuid).isDisabled }
+    }
+
+    private func verdicts(of scene: Domain.Scene) -> [OutcomeVerdict?] {
+        castInScene(of: scene).map { scene.engine(for: $0.uuid).verdict }
     }
 }
 

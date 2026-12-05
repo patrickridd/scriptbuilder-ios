@@ -10,25 +10,50 @@
 
 import Foundation
 
+/// The Yes / No answer to "Does [name] get it?". Stored as "yes" / "no".
+public enum OutcomeVerdict: String, Hashable, Sendable, Codable, CaseIterable {
+    case gotIt = "yes"
+    case missesIt = "no"
+}
+
 public struct SceneCharacterEngine: Hashable, Sendable, Codable {
     /// What this character wants in the scene.
     public var goal: String
     /// What stands in their way.
     public var conflict: String
-    /// Whether they get it (win, loss, twist).
+    /// "Does [name] get it?" — the Yes / No answer. Nil = not picked yet.
+    public var verdict: OutcomeVerdict?
+    /// "Why — what happens?": the story behind the verdict.
     public var outcome: String
+    /// "Change": how the scene changes this character. Optional — it never
+    /// counts toward the "x of 3" answers.
+    public var change: String
+    /// "Lines to Land": dialogue this character has to say. Optional — it
+    /// never counts toward the "x of 3" answers.
+    public var lines: String
     /// Switched off by the writer: hidden from progress, Next up and export.
     public var isDisabled: Bool
 
-    public init(goal: String = "", conflict: String = "", outcome: String = "", isDisabled: Bool = false) {
+    public init(
+        goal: String = "",
+        conflict: String = "",
+        verdict: OutcomeVerdict? = nil,
+        outcome: String = "",
+        change: String = "",
+        lines: String = "",
+        isDisabled: Bool = false
+    ) {
         self.goal = goal
         self.conflict = conflict
+        self.verdict = verdict
         self.outcome = outcome
+        self.change = change
+        self.lines = lines
         self.isDisabled = isDisabled
     }
 
     private enum CodingKeys: String, CodingKey {
-        case goal, conflict, outcome, isDisabled
+        case goal, conflict, verdict, outcome, change, lines, isDisabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -38,24 +63,36 @@ public struct SceneCharacterEngine: Hashable, Sendable, Codable {
         }
         goal = text(.goal)
         conflict = text(.conflict)
+        verdict = OutcomeVerdict(rawValue: text(.verdict))
         outcome = text(.outcome)
+        change = text(.change)
+        lines = text(.lines)
         isDisabled = (try? container.decodeIfPresent(Bool.self, forKey: .isDisabled)) ?? false
     }
-
-    private var answers: [String] { [goal, conflict, outcome] }
 
     private static func isBlank(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Nothing written yet (the switch doesn't count as content).
-    public var isEmpty: Bool { answers.allSatisfy(Self.isBlank) }
+    /// Outcome counts once Yes / No is picked; the "why" is extra detail.
+    public var hasOutcome: Bool { verdict != nil }
+
+    private var answered: [Bool] { [!Self.isBlank(goal), !Self.isBlank(conflict), hasOutcome] }
+
+    /// Nothing written yet, change and lines included (the switch doesn't
+    /// count as content).
+    public var isEmpty: Bool {
+        !answered.contains(true) && Self.isBlank(change) && Self.isBlank(lines)
+    }
+
+    /// Has at least one line to land.
+    public var hasLines: Bool { !Self.isBlank(lines) }
 
     /// All three answers filled in.
-    public var isComplete: Bool { !answers.contains(where: Self.isBlank) }
+    public var isComplete: Bool { !answered.contains(false) }
 
     /// How many of the three answers are filled in.
-    public var filledCount: Int { answers.filter { !Self.isBlank($0) }.count }
+    public var filledCount: Int { answered.filter { $0 }.count }
 
     /// Worth persisting: has text, or was deliberately switched off.
     public var isMeaningful: Bool { !isEmpty || isDisabled }

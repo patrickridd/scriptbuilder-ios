@@ -130,6 +130,11 @@ struct SceneDetailView: View {
             request = viewModel.draft.isSettingOnly
                 ? AnyHashable(SceneSettingOnlyControl.focusID)
                 : AnyHashable(Self.castPickerID)
+        case .field(.dialogue):
+            // Lines live in each engine: open the first one on its lines.
+            guard let first = viewModel.progress.engineCharacters.first else { return }
+            focusRequest = AnyHashable(EngineLinesRequest(characterID: first.uuid))
+            return
         case .field(let field):
             request = AnyHashable(field)
         case .engine:
@@ -184,16 +189,12 @@ struct SceneDetailView: View {
     private func tabContent(proxy: ScrollViewProxy) -> some View {
         switch selectedTab {
         case .plan:
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 sectionStrip(.plan, proxy: proxy)
                     .padding(.leading, 2)
-                VStack(alignment: .leading, spacing: 10) {
-                    ScenePlanSectionTitle(title: L10n.SceneWrite.bigPictureTitle)
-                    VStack(spacing: 16) {
-                        SceneSluglineRow(heading: viewModel.heading) { showHeadingSheet = true }
-                        textField(.sceneDescription)
-                    }
-                }
+                    .padding(.bottom, 4)
+                SceneSluglineRow(heading: viewModel.heading) { showHeadingSheet = true }
+                textField(.sceneDescription)
                 SceneTurnCard(scene: $viewModel.draft, focusRequest: $focusRequest)
                     .id(SceneStep.turn)
                 textField(
@@ -201,7 +202,7 @@ struct SceneDetailView: View {
                     title: L10n.SceneLayout.progressionTitle,
                     prompt: L10n.SceneLayout.progressionPrompt
                 )
-                SceneRoughIdeasCard(scene: $viewModel.draft, focusRequest: $focusRequest)
+                textField(.action)
                 textField(.notes, title: L10n.SceneLayout.notesOptionalTitle)
             }
         case .cast:
@@ -234,6 +235,14 @@ struct SceneDetailView: View {
                 )
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
+            if hasUnassignedLines {
+                // Older scene-wide lines: kept visible until moved or cleared.
+                textField(
+                    .dialogue,
+                    title: L10n.SceneEngineCopy.unassignedTitle,
+                    prompt: L10n.SceneEngineCopy.unassignedPrompt
+                )
+            }
             textField(.characters, title: L10n.SceneCraft.extrasOptionalTitle)
                 .padding(.top, 4)
         }
@@ -264,6 +273,12 @@ struct SceneDetailView: View {
         ) { isOn in
             viewModel.setSettingOnly(isOn)
         }
+    }
+
+    /// Scene-wide lines from before they moved into engines. Stays up while
+    /// the writer is clearing it, and goes once the empty box is scored.
+    private var hasUnassignedLines: Bool {
+        !viewModel.draft.dialogue.isEmpty || !viewModel.scoredDraft.dialogue.isEmpty
     }
 
     /// How many Close-Up sections have something in them.

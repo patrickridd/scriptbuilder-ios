@@ -83,7 +83,10 @@ extension SceneDTO {
             map[characterID] = SceneEngineDTO(
                 goal: engine.goal,
                 conflict: engine.conflict,
+                verdict: engine.verdict?.rawValue,
                 outcome: engine.outcome,
+                change: engine.change,
+                lines: engine.lines,
                 disabled: engine.isDisabled
             )
         }
@@ -112,7 +115,10 @@ extension SceneDTO {
                 SceneCharacterEngine(
                     goal: engine.goal,
                     conflict: engine.conflict,
+                    verdict: engine.verdict.flatMap(OutcomeVerdict.init(rawValue:)),
                     outcome: engine.outcome,
+                    change: engine.change,
+                    lines: engine.lines,
                     isDisabled: engine.disabled
                 )
             },

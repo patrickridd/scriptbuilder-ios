@@ -68,16 +68,17 @@ enum SceneField: Int, CaseIterable, Identifiable {
     /// fields are legacy and never scored.
     static let engine: [SceneField] = [.goal, .conflict, .outcome]
 
-    /// Brainstorm sections in the Plan tab's "Rough Ideas" card. They still
-    /// persist as `action` / `dialogue`, so older app versions read them fine.
+    /// Brainstorm section left on the Plan tab (persists as `action`).
+    /// Lines to Land moved into each character's engine on the Cast tab;
+    /// the scene-wide `dialogue` text stays as "Unassigned lines".
     /// The Write tab is reserved for the coming screenplay editor.
-    static let roughIdeas: [SceneField] = [.action, .dialogue]
+    static let roughIdeas: [SceneField] = [.action]
 
     /// Which detail tab hosts this section. Nothing lives on Write yet.
     var tab: SceneDetailTab {
         switch self {
-        case .sceneDescription, .howPushesStory, .action, .dialogue, .notes: return .plan
-        case .characters, .goal, .conflict, .outcome: return .cast
+        case .sceneDescription, .howPushesStory, .action, .notes: return .plan
+        case .characters, .goal, .conflict, .outcome, .dialogue: return .cast
         }
     }
 
@@ -104,6 +105,14 @@ enum SceneField: Int, CaseIterable, Identifiable {
             if !scene.castIDs.isEmpty { return true }
             let note = scene.settingNote.trimmingCharacters(in: .whitespacesAndNewlines)
             return scene.isSettingOnly && !note.isEmpty
+        }
+        if self == .dialogue {
+            // Any cast member with a line (engine on). Older unassigned lines
+            // are optional and never count.
+            return scene.castIDs.contains { characterID in
+                let engine = scene.engine(for: characterID)
+                return !engine.isDisabled && engine.hasLines
+            }
         }
         return !value(in: scene).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }

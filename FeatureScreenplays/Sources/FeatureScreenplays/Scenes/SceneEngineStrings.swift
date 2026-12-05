@@ -1,4 +1,5 @@
 import Foundation
+import Domain
 
 extension L10n {
     /// Copy for the per-character engines on the scene's Cast tab and the
@@ -28,7 +29,22 @@ extension L10n {
             L10n.format("scene.engine.conflict.prompt", default: "What's stopping %@?", name)
         }
         static func outcomePrompt(_ name: String) -> String {
-            L10n.format("scene.engine.outcome.prompt", default: "Does %@ get it? Yes, no, yes-but or no-and?", name)
+            L10n.format("scene.engine.outcome.question", default: "Does %@ get it?", name)
+        }
+        static var verdictYes: String { L10n.string("scene.engine.outcome.yes", default: "Yes") }
+        static var verdictNo: String { L10n.string("scene.engine.outcome.no", default: "No") }
+        static func verdictTitle(_ verdict: OutcomeVerdict) -> String {
+            verdict == .gotIt ? verdictYes : verdictNo
+        }
+        static var whyPrompt: String {
+            L10n.string("scene.engine.outcome.why", default: "Why — what happens?")
+        }
+        /// Export line: "Yes — She makes it…". Nothing until Yes / No is picked.
+        static func outcomeSummary(_ engine: SceneCharacterEngine) -> String {
+            let why = engine.outcome.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let verdict = engine.verdict else { return "" }
+            let title = verdictTitle(verdict)
+            return why.isEmpty ? title : "\(title) — \(why)"
         }
 
         static func progress(_ filled: Int) -> String {

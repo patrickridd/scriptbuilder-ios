@@ -133,17 +133,34 @@ struct SceneDTO: Codable, Sendable {
 struct SceneEngineDTO: Codable, Sendable {
     let goal: String
     let conflict: String
+    /// "yes" / "no" for "Does [name] get it?" (missing = not picked).
+    let verdict: String?
     let outcome: String
+    /// "Change" for this character (optional; missing = none).
+    let change: String
+    /// "Lines to Land" for this character (optional; missing = none).
+    let lines: String
     let disabled: Bool
 
     enum CodingKeys: String, CodingKey {
-        case goal, conflict, outcome, disabled
+        case goal, conflict, verdict, outcome, change, lines, disabled
     }
 
-    init(goal: String, conflict: String, outcome: String, disabled: Bool) {
+    init(
+        goal: String,
+        conflict: String,
+        verdict: String? = nil,
+        outcome: String,
+        change: String = "",
+        lines: String = "",
+        disabled: Bool
+    ) {
         self.goal = goal
         self.conflict = conflict
+        self.verdict = verdict
         self.outcome = outcome
+        self.change = change
+        self.lines = lines
         self.disabled = disabled
     }
 
@@ -153,10 +170,14 @@ struct SceneEngineDTO: Codable, Sendable {
             return
         }
         let isDisabled = ((try? container.decodeIfPresent(Bool.self, forKey: .disabled)) ?? nil) ?? false
+        let verdict = container.lenientString(.verdict)
         self.init(
             goal: container.lenientString(.goal),
             conflict: container.lenientString(.conflict),
+            verdict: verdict.isEmpty ? nil : verdict,
             outcome: container.lenientString(.outcome),
+            change: container.lenientString(.change),
+            lines: container.lenientString(.lines),
             disabled: isDisabled
         )
     }

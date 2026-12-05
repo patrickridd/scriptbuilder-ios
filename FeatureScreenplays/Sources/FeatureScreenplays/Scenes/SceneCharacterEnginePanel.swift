@@ -56,19 +56,12 @@ struct SceneCharacterEnginePanel: View {
             HStack(spacing: 10) {
                 SceneCastAvatar(name: name, selected: true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1)
+                    nameText
                     preview
                 }
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 progressBadge
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(palette.textMuted)
-                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                    .accessibilityHidden(true)
+                chevron
             }
             .contentShape(Rectangle())
         }
@@ -77,13 +70,30 @@ struct SceneCharacterEnginePanel: View {
         .accessibilityAddTraits(isExpanded ? .isSelected : [])
     }
 
+    private var nameText: some View {
+        Text(name)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(palette.textPrimary)
+            .lineLimit(1)
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.down")
+            .font(.caption.weight(.bold))
+            .foregroundStyle(palette.textMuted)
+            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            .accessibilityHidden(true)
+    }
+
     /// Their goal at a glance, or the question that starts it.
     private var preview: some View {
         let goal = engine.goal.trimmingCharacters(in: .whitespacesAndNewlines)
         return Text(goal.isEmpty ? L10n.SceneEngineCopy.goalPrompt(name) : goal)
             .font(.caption)
             .foregroundStyle(goal.isEmpty ? palette.textMuted.opacity(0.8) : palette.textMuted)
-            .lineLimit(1)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -110,9 +120,72 @@ struct SceneCharacterEnginePanel: View {
         VStack(alignment: .leading, spacing: 10) {
             step(.goal, prompt: L10n.SceneEngineCopy.goalPrompt(name), text: $engine.goal, isLast: false)
             step(.conflict, prompt: L10n.SceneEngineCopy.conflictPrompt(name), text: $engine.conflict, isLast: false)
-            step(.outcome, prompt: L10n.SceneEngineCopy.outcomePrompt(name), text: $engine.outcome, isLast: true)
+            stepRow(.outcome, isLast: true) { outcomeContent }
+            changeBlock
+                .padding(.top, 14)
+            linesBlock
+                .padding(.top, 10)
             Divider().overlay(palette.cardStroke).padding(.vertical, 12)
             engineSwitch
+        }
+    }
+
+    /// Optional "Change": how the scene changes them. Off the track like
+    /// Lines to Land, so it never reads as a fourth required step.
+    private var changeBlock: some View {
+        let focusKey = EngineFocus(characterID: characterID, field: .outcome, isChange: true)
+        return optionalBlock(
+            title: L10n.SceneEngineCopy.changeTitle,
+            systemImage: "arrow.triangle.2.circlepath",
+            tint: Self.changeTint
+        ) {
+            answerField(
+                L10n.SceneEngineCopy.changePrompt(name),
+                text: $engine.change,
+                focusKey: focusKey,
+                a11yTitle: L10n.SceneEngineCopy.changeTitle,
+                tint: Self.changeTint
+            )
+        }
+    }
+
+    /// Optional "Lines to Land": sits off the Goal → Conflict → Outcome
+    /// track (no connector) so it never reads as a fourth required step.
+    private var linesBlock: some View {
+        let tint = Self.tint(for: .dialogue)
+        return optionalBlock(
+            title: SceneField.dialogue.title,
+            systemImage: SceneField.dialogue.systemImage,
+            tint: tint
+        ) {
+            answerField(L10n.SceneEngineCopy.linesPrompt(name), text: $engine.lines, field: .dialogue, tint: tint)
+        }
+    }
+
+    private func optionalBlock<Field: View>(
+        title: String,
+        systemImage: String,
+        tint: Color,
+        @ViewBuilder field: () -> Field
+    ) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(tint.opacity(0.15), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.textPrimary)
+                    Text(L10n.SceneEngineCopy.optionalTag)
+                        .font(.caption)
+                        .foregroundStyle(palette.textMuted)
+                }
+                field()
+            }
         }
     }
 
@@ -135,6 +208,16 @@ struct SceneCharacterEnginePanel: View {
     }
 
     private func step(_ field: SceneField, prompt: String, text: Binding<String>, isLast: Bool) -> some View {
+        stepRow(field, isLast: isLast) {
+            answerField(prompt, text: text, field: field, tint: Self.tint(for: field))
+        }
+    }
+
+    private func stepRow<Content: View>(
+        _ field: SceneField,
+        isLast: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         let tint = Self.tint(for: field)
         return HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 0) {
@@ -155,16 +238,97 @@ struct SceneCharacterEnginePanel: View {
                 Text(field.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.textPrimary)
-                answerField(prompt, text: text, field: field, tint: tint)
+                content()
             }
             .padding(.bottom, isLast ? 0 : 14)
         }
     }
 
+    // MARK: Outcome
+
+    /// "Does [name] get it?" → Yes / No, then "Why — what happens?" opens.
+    private var outcomeContent: some View {
+        let showsWhy = engine.verdict != nil
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.SceneEngineCopy.outcomePrompt(name))
+                .font(.body)
+                .foregroundStyle(palette.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                verdictButton(.gotIt)
+                verdictButton(.missesIt)
+            }
+            if showsWhy {
+                answerField(
+                    L10n.SceneEngineCopy.whyPrompt,
+                    text: $engine.outcome,
+                    field: .outcome,
+                    tint: Self.tint(for: .outcome)
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+
+    private func verdictButton(_ verdict: OutcomeVerdict) -> some View {
+        let isSelected = engine.verdict == verdict
+        let tint = Self.verdictTint(verdict)
+        let title = L10n.SceneEngineCopy.verdictTitle(verdict)
+        return Button {
+            pickVerdict(verdict)
+        } label: {
+            Label(title, systemImage: verdict == .gotIt ? "checkmark" : "xmark")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : tint)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 32)
+                .background(isSelected ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.1)), in: Capsule())
+                .overlay(Capsule().stroke(tint.opacity(isSelected ? 0 : 0.35), lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableScaleStyle())
+        .accessibilityLabel(title)
+        .accessibilityHint(L10n.SceneEngineCopy.outcomePrompt(name))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Tapping the picked answer again clears it. A fresh pick with no
+    /// "why" yet drops the cursor straight into the field.
+    private func pickVerdict(_ verdict: OutcomeVerdict) {
+        Haptics.selection()
+        let newValue: OutcomeVerdict? = engine.verdict == verdict ? nil : verdict
+        withAnimation(.snappy) { engine.verdict = newValue }
+        guard newValue != nil, engine.outcome.isBlankText else { return }
+        let focusKey = EngineFocus(characterID: characterID, field: .outcome)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            focused.wrappedValue = focusKey
+        }
+    }
+
+    static func verdictTint(_ verdict: OutcomeVerdict) -> Color {
+        verdict == .gotIt ? .green : .red
+    }
+
     /// Vertical field whose prompt wraps instead of truncating.
     private func answerField(_ prompt: String, text: Binding<String>, field: SceneField, tint: Color) -> some View {
-        let focusKey = EngineFocus(characterID: characterID, field: field)
-        return ZStack(alignment: .topLeading) {
+        answerField(
+            prompt,
+            text: text,
+            focusKey: EngineFocus(characterID: characterID, field: field),
+            a11yTitle: field.title,
+            tint: tint
+        )
+    }
+
+    private func answerField(
+        _ prompt: String,
+        text: Binding<String>,
+        focusKey: EngineFocus,
+        a11yTitle: String,
+        tint: Color
+    ) -> some View {
+        ZStack(alignment: .topLeading) {
             if text.wrappedValue.isEmpty {
                 Text(prompt)
                     .font(.body)
@@ -179,7 +343,7 @@ struct SceneCharacterEnginePanel: View {
                 .focused(focused, equals: focusKey)
                 .tint(tint)
                 .foregroundStyle(palette.textPrimary)
-                .accessibilityLabel("\(name), \(field.title)")
+                .accessibilityLabel("\(name), \(a11yTitle)")
                 .accessibilityHint(prompt)
         }
         .contentShape(Rectangle())
@@ -192,8 +356,33 @@ struct SceneCharacterEnginePanel: View {
         // and a blue Goal read as part of the avatar.
         case .goal: return .indigo
         case .conflict: return .orange
+        case .dialogue: return .pink
         default: return .green
         }
+    }
+
+    /// Teal for the optional "Change" — clear of indigo, orange, green and pink.
+    static let changeTint = Color.teal
+}
+
+extension L10n.SceneEngineCopy {
+    /// "Change" inside a character's engine (English first).
+    static var changeTitle: String { L10n.string("scene.engine.change.title", default: "Change") }
+    static func changePrompt(_ name: String) -> String {
+        L10n.format("scene.engine.change.prompt", default: "How does this change %@?", name)
+    }
+    /// Lines to Land inside a character's engine (English first).
+    static func linesPrompt(_ name: String) -> String {
+        L10n.format("scene.engine.lines.prompt", default: "What does %@ need to say?", name)
+    }
+    static var optionalTag: String { L10n.string("scene.engine.lines.optional", default: "(optional)") }
+    static var linesNextUp: String { L10n.string("scene.engine.lines.nextUp", default: "Give someone a line") }
+    static var unassignedTitle: String { L10n.string("scene.engine.lines.unassigned.optionalTitle", default: "Unassigned Lines (optional)") }
+    static var unassignedPrompt: String {
+        L10n.string(
+            "scene.engine.lines.unassigned.prompt",
+            default: "Written before lines belonged to characters. Move them into someone's engine, then clear this."
+        )
     }
 }
 
@@ -233,6 +422,7 @@ private enum EnginePanelSamples {
     static let complete = SceneCharacterEngine(
         goal: "Get the drive off the roof before the guard's sweep.",
         conflict: "Dev is late and the fire escape is rusted through.",
+        verdict: .gotIt,
         outcome: "She makes it — but drops her burner phone on the roof."
     )
     static let partial = SceneCharacterEngine(

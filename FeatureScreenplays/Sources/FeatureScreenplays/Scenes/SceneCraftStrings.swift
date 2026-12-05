@@ -65,7 +65,7 @@ extension L10n {
             case .conflict:
                 return L10n.string("scene.craft.conflict.prompt", default: "Who or what stands in their way?")
             case .outcome:
-                return L10n.string("scene.craft.outcome.prompt", default: "Do they get it? Yes, no, or yes-but / no-and?")
+                return L10n.string("scene.craft.outcome.prompt", default: "Do they get it (Yes/No)? Why?")
             case .characters:
                 return L10n.string("scene.craft.extras.prompt", default: "Extras or minor parts not in your cast, e.g. WAITER, CROWD")
             case .action:

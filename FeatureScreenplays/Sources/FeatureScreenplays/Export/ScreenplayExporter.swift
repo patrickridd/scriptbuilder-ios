@@ -190,7 +190,9 @@ public enum ScreenplayExporter {
                     let name = displayName(for: person)
                     block.add("\(name) · \(L10n.SceneCraft.title(.goal))", engine.goal)
                     block.add("\(name) · \(L10n.SceneCraft.title(.conflict))", engine.conflict)
-                    block.add("\(name) · \(L10n.SceneCraft.title(.outcome))", engine.outcome)
+                    block.add("\(name) · \(L10n.SceneCraft.title(.outcome))", L10n.SceneEngineCopy.outcomeSummary(engine))
+                    block.add("\(name) · \(L10n.SceneEngineCopy.changeTitle)", engine.change)
+                    block.add("\(name) · \(L10n.SceneCraft.title(.dialogue))", engine.lines)
                 }
                 block.add(L10n.SceneCraft.turnTitle, SceneTurn.summary(of: scene))
                 block.add(L10n.Export.characters, castSummary(of: scene, in: screenplay))
