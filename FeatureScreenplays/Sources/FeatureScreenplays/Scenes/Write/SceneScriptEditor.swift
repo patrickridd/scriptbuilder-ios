@@ -1,0 +1,344 @@
+import SwiftUI
+import Domain
+import DesignSystem
+
+/// The Write tab: the scene as screenplay pages. The heading on top *is* the
+/// Plan tab's heading (one stored value); everything under it is saved to
+/// `Scene.script` as Fountain.
+struct SceneScriptEditor: View {
+    @Binding var scene: Domain.Scene
+    let heading: SceneHeading
+    let cast: [Character]
+    let barHost: ScriptBarHost
+    let onEditHeading: () -> Void
+    let onOpenPlan: () -> Void
+    let onCast: (Character) -> Void
+
+    @State private var elements: [ScriptElement] = []
+    @State private var pageWidth: CGFloat = 300
+    @AppStorage("script.footer.showsScreenTime") private var showsScreenTime = false
+    @FocusState private var focusedID: UUID?
+    @Environment(\.appPalette) private var palette
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ScriptCribSheet(scene: scene, onOpenPlan: onOpenPlan)
+            page
+        }
+        .onAppear { elements = Fountain.parse(scene.script) }
+        .onChange(of: elements) { _, newValue in
+            let text = Fountain.serialize(newValue)
+            if text != scene.script { scene.script = text }
+        }
+        .onChange(of: focusedID) { oldValue, _ in dropIfEmpty(oldValue) }
+        .onChange(of: barRevision, initial: true) { _, _ in publishBar() }
+        .onDisappear { barHost.content = nil }
+    }
+
+    /// Everything the bar draws; when it changes the bar is rebuilt.
+    private var barRevision: [String] {
+        guard let index = focusedIndex else { return [] }
+        let current = elements[index]
+        let names = current.kind == .character ? nameSuggestions(for: current.text) : []
+        return [current.id.uuidString, current.kind.rawValue] + names + lineSuggestions()
+    }
+
+    private func publishBar() {
+        withAnimation(.smooth(duration: 0.2)) {
+            barHost.content = focusedID == nil ? nil : AnyView(elementBar)
+        }
+    }
+
+    // MARK: - Page
+
+    private var page: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(alignment: .leading, spacing: 14) {
+            headingLine
+            ForEach($elements) { $element in
+                VStack(alignment: .leading, spacing: 6) {
+                    ScriptBlockRow(
+                        element: $element,
+                        pageWidth: pageWidth,
+                        isFocused: focusedID == element.id
+                    ) { before, after in
+                        handleReturn(on: element.id, before: before, after: after)
+                    }
+                    .focused($focusedID, equals: element.id)
+                    notice(for: element)
+                }
+                .padding(.top, topGap(before: element))
+            }
+            if elements.isEmpty { startButton }
+            pageFooter
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width - 44 } action: { width in
+            pageWidth = max(width, 200)
+        }
+        .background(palette.cardSurface)
+        .clipShape(shape)
+        .overlay(shape.stroke(palette.cardStroke, lineWidth: 1))
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+    }
+
+    /// The shared heading. Tapping it opens the same sheet as the Plan tab.
+    private var headingLine: some View {
+        let formatted = heading.formatted.trimmingCharacters(in: .whitespaces)
+        return Button(action: onEditHeading) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(formatted.isEmpty ? L10n.ScriptCopy.headingUnset : formatted.uppercased())
+                    .font(ScriptFont.font)
+                    .fontWeight(.bold)
+                    .foregroundStyle(formatted.isEmpty ? palette.textMuted : palette.textPrimary)
+                    .multilineTextAlignment(.leading)
+                if formatted.isEmpty {
+                    Text(L10n.ScriptCopy.headingHint)
+                        .font(.caption)
+                        .foregroundStyle(palette.accent)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var startButton: some View {
+        Button {
+            insert(ScriptElement(kind: .action), at: 0)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(L10n.ScriptCopy.startWriting, systemImage: "pencil.line")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                Text(L10n.ScriptCopy.startHint)
+                    .font(.caption)
+                    .foregroundStyle(palette.textMuted)
+                    .multilineTextAlignment(.leading)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Tap to flip between page eighths and approximate screen time.
+    private var pageFooter: some View {
+        let eighths = ScriptPageEstimate.eighths(heading: heading, elements: elements)
+        let label = showsScreenTime
+            ? L10n.ScriptCopy.screenTime(eighths: eighths)
+            : L10n.ScriptCopy.pageEstimate(eighths: eighths)
+        return HStack {
+            Spacer()
+            Button {
+                Haptics.selection()
+                withAnimation(.smooth(duration: 0.25)) { showsScreenTime.toggle() }
+            } label: {
+                Label(label, systemImage: showsScreenTime ? "clock" : "doc.text")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(palette.textMuted)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(palette.textMuted.opacity(0.1), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L10n.ScriptCopy.footerHint)
+        }
+        .padding(.top, 8)
+    }
+
+    /// Blank line between paragraphs; a speech block stays tight.
+    private func topGap(before element: ScriptElement) -> CGFloat {
+        [.dialogue, .parenthetical].contains(element.kind) ? -10 : 0
+    }
+
+    // MARK: - Notices (cast linking, mid-scene heading)
+
+    @ViewBuilder
+    private func notice(for element: ScriptElement) -> some View {
+        if element.kind == .character, focusedID != element.id {
+            let name = Fountain.baseName(element.text)
+            if !name.isEmpty {
+                if let match = character(named: name) {
+                    if !scene.castIDs.contains(match.uuid) { castPrompt(for: match, name: name) }
+                } else {
+                    noticeText(L10n.ScriptCopy.notInCharacters(name), icon: "person.fill.questionmark")
+                }
+            }
+        } else if element.kind == .heading, !element.text.isEmpty {
+            noticeText(L10n.ScriptCopy.newLocation, icon: "film")
+        }
+    }
+
+    private func castPrompt(for character: Character, name: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "person.badge.plus").foregroundStyle(palette.accent)
+            Text(L10n.ScriptCopy.addToCast(name))
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: 4)
+            Button(L10n.ScriptCopy.addAction) {
+                Haptics.lightImpact()
+                onCast(character)
+            }
+            .fontWeight(.semibold)
+            .foregroundStyle(palette.accent)
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func noticeText(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption)
+            .foregroundStyle(palette.textMuted)
+    }
+
+    private func character(named name: String) -> Character? {
+        cast.first { Fountain.baseName($0.name) == name }
+    }
+}
+
+// MARK: - Editing
+
+extension SceneScriptEditor {
+    private var focusedIndex: Int? {
+        guard let focusedID else { return nil }
+        return elements.firstIndex { $0.id == focusedID }
+    }
+
+    private func insert(_ element: ScriptElement, at index: Int) {
+        elements.insert(element, at: min(index, elements.count))
+        Task { @MainActor in focusedID = element.id }
+    }
+
+    private func handleReturn(on id: UUID, before: String, after: String) {
+        guard let index = elements.firstIndex(where: { $0.id == id }) else { return }
+        let kind = elements[index].kind
+        let isBlank = before.trimmingCharacters(in: .whitespaces).isEmpty && after.isEmpty
+        // Return on an empty line: non-action becomes action, action stays put.
+        if isBlank {
+            if kind != .action { elements[index].kind = .action }
+            return
+        }
+        // The text field can report the same Return twice; if the line we'd
+        // open already exists (empty, right below), just move into it.
+        let next = index + 1
+        if after.isEmpty, next < elements.count,
+           elements[next].kind == kind.next, elements[next].text.isEmpty {
+            elements[index].text = kind.isUppercased ? before.uppercased() : before
+            focusedID = elements[next].id
+            return
+        }
+        elements[index].text = kind.isUppercased ? before.uppercased() : before
+        insert(ScriptElement(kind: kind.next, text: after), at: index + 1)
+    }
+
+    /// Leaving an empty element removes it, so stray Returns leave no gaps.
+    private func dropIfEmpty(_ id: UUID?) {
+        guard let id, let index = elements.firstIndex(where: { $0.id == id }) else { return }
+        if elements[index].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            elements.remove(at: index)
+        }
+    }
+
+    private var elementBar: some View {
+        let current = focusedIndex.map { elements[$0] }
+        return ScriptElementBar(
+            currentKind: current?.kind,
+            nameSuggestions: current?.kind == .character ? nameSuggestions(for: current?.text ?? "") : [],
+            lineSuggestions: lineSuggestions(),
+            onKind: setKind,
+            onName: pickName,
+            onLine: dropLine,
+            onDelete: deleteFocused,
+            onDone: { focusedID = nil }
+        )
+    }
+
+    private func setKind(_ kind: ScriptElementKind) {
+        guard let index = focusedIndex else { return }
+        elements[index].kind = kind
+        if kind.isUppercased { elements[index].text = elements[index].text.uppercased() }
+    }
+
+    /// Cast in this scene first, then everyone else, filtered by what's typed.
+    private func nameSuggestions(for typed: String) -> [String] {
+        let query = Fountain.baseName(typed)
+        let inScene = cast.filter { scene.castIDs.contains($0.uuid) }
+        let others = cast.filter { !scene.castIDs.contains($0.uuid) }
+        let names = (inScene + others).map { Fountain.baseName($0.name) }.filter { !$0.isEmpty }
+        let matching = query.isEmpty ? names : names.filter { $0.hasPrefix(query) && $0 != query }
+        var unique: [String] = []
+        for name in matching where !unique.contains(name) { unique.append(name) }
+        return Array(unique.prefix(8))
+    }
+
+    private func pickName(_ name: String) {
+        guard let index = focusedIndex else { return }
+        elements[index].text = name
+        let next = index + 1
+        if next < elements.count, elements[next].kind == .dialogue {
+            focusedID = elements[next].id
+        } else {
+            insert(ScriptElement(kind: .dialogue), at: next)
+        }
+    }
+
+    /// The speaking character's Lines to Land, while on their dialogue.
+    private func lineSuggestions() -> [String] {
+        guard let index = focusedIndex,
+              [.dialogue, .parenthetical].contains(elements[index].kind),
+              let speaker = elements[..<index].last(where: { $0.kind == .character }),
+              let character = character(named: Fountain.baseName(speaker.text)) else { return [] }
+        let written = elements.filter { $0.kind == .dialogue }.map(\.text).joined(separator: "\n")
+        return scene.engine(for: character.uuid).lines
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: CharacterSet.whitespaces.union(.init(charactersIn: "\"“”"))) }
+            .filter { !$0.isEmpty && !written.contains($0) }
+    }
+
+    private func dropLine(_ line: String) {
+        guard let index = focusedIndex else { return }
+        if elements[index].kind == .parenthetical {
+            insert(ScriptElement(kind: .dialogue, text: line), at: index + 1)
+            return
+        }
+        let current = elements[index].text.trimmingCharacters(in: .whitespaces)
+        elements[index].text = current.isEmpty ? line : "\(current) \(line)"
+        Haptics.lightImpact()
+    }
+
+    private func deleteFocused() {
+        guard let index = focusedIndex else { return }
+        elements.remove(at: index)
+        focusedID = index > 0 ? elements[index - 1].id : elements.first?.id
+    }
+}
+
+/// Rough page length: ~55 lines a page, Courier 12pt widths per element.
+enum ScriptPageEstimate {
+    static func eighths(heading: SceneHeading, elements: [ScriptElement]) -> Int {
+        var lines = 2
+        for element in elements {
+            let width: Int
+            switch element.kind {
+            case .dialogue: width = 35
+            case .parenthetical: width = 25
+            case .character, .transition: width = 60
+            case .heading, .action: width = 60
+            }
+            let count = max(element.displayText.count, 1)
+            lines += Int((Double(count) / Double(width)).rounded(.up))
+            if ![.dialogue, .parenthetical].contains(element.kind) { lines += 1 }
+        }
+        return max(Int((Double(lines) / 55 * 8).rounded(.up)), 1)
+    }
+}

@@ -16,11 +16,19 @@ struct SceneDetailView: View {
     @State private var showPlacementSheet = false
     @State private var focusRequest: AnyHashable?
     @State private var selectedTab: SceneDetailTab = .plan
+    @State private var scriptBarHost = ScriptBarHost()
     @FocusState private var titleFocused: Bool
 
     init(scene: Domain.Scene, act: Act, viewModel: ScenesViewModel, initialTab: SceneDetailTab = .plan) {
         _viewModel = State(initialValue: SceneDetailViewModel(scene: scene, act: act, viewModel: viewModel))
         _selectedTab = State(initialValue: initialTab)
+    }
+
+    /// Gap between the line being typed and the element bar above the keyboard.
+    private static let scriptBarGap: CGFloat = 24
+
+    private var showsScriptBar: Bool {
+        selectedTab == .write && scriptBarHost.content != nil
     }
 
     var body: some View {
@@ -38,6 +46,12 @@ struct SceneDetailView: View {
                     .padding(.bottom, 32)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // Breathing room so the line being typed never sits under the bar.
+                .safeAreaInset(edge: .bottom, spacing: showsScriptBar ? Self.scriptBarGap : 0) {
+                    if showsScriptBar, let bar = scriptBarHost.content {
+                        ScriptKeyboardBarChrome { bar }
+                    }
+                }
             }
         }
         .navigationTitle("")
@@ -203,12 +217,19 @@ struct SceneDetailView: View {
         case .cast:
             castTab(proxy: proxy)
         case .write:
-            SceneWritePlaceholder(
+            SceneScriptEditor(
+                scene: $viewModel.draft,
                 heading: viewModel.heading,
-                roughIdeaCount: roughIdeaCount
-            ) {
-                withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
-            }
+                cast: viewModel.cast,
+                barHost: scriptBarHost,
+                onEditHeading: { showHeadingSheet = true },
+                onOpenPlan: {
+                    withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
+                },
+                onCast: { character in
+                    withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
+                }
+            )
         }
     }
 

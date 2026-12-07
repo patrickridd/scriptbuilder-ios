@@ -4,26 +4,6 @@
     "" : {
 
     },
-    "scene.craft.example.a11y" : { "extractionState" : "manual", "localizations" : {
-      "de" : { "stringUnit" : { "state" : "translated", "value" : "Beispiel: %@" } },
-      "en" : { "stringUnit" : { "state" : "translated", "value" : "Example: %@" } },
-      "es" : { "stringUnit" : { "state" : "translated", "value" : "Ejemplo: %@" } },
-      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Exemple : %@" } },
-      "hi" : { "stringUnit" : { "state" : "translated", "value" : "उदाहरण: %@" } },
-      "ja" : { "stringUnit" : { "state" : "translated", "value" : "例：%@" } },
-      "ko" : { "stringUnit" : { "state" : "translated", "value" : "예시: %@" } },
-      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "示例：%@" } }
-    } },
-    "scene.craft.example.format" : { "extractionState" : "manual", "localizations" : {
-      "de" : { "stringUnit" : { "state" : "translated", "value" : "z. B. %@" } },
-      "en" : { "stringUnit" : { "state" : "translated", "value" : "e.g. %@" } },
-      "es" : { "stringUnit" : { "state" : "translated", "value" : "p. ej., %@" } },
-      "fr" : { "stringUnit" : { "state" : "translated", "value" : "ex. : %@" } },
-      "hi" : { "stringUnit" : { "state" : "translated", "value" : "जैसे: %@" } },
-      "ja" : { "stringUnit" : { "state" : "translated", "value" : "例：%@" } },
-      "ko" : { "stringUnit" : { "state" : "translated", "value" : "예: %@" } },
-      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "例如：%@" } }
-    } },
     "%@, %@" : {
       "localizations" : {
         "en" : {
@@ -3924,6 +3904,9 @@
         }
       }
     },
+    "Collapsed" : {
+
+    },
     "common.action.cancel" : {
       "localizations" : {
         "en" : {
@@ -4862,6 +4845,9 @@
       }
     },
     "Examples:" : {
+
+    },
+    "Expanded" : {
 
     },
     "export.action" : {
@@ -13580,6 +13566,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跳转到下一个空白项"
+          }
+        }
+      }
+    },
+    "scene.craft.example.a11y" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Example: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple : %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उदाहरण: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "示例：%@"
+          }
+        }
+      }
+    },
+    "scene.craft.example.format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej., %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex. : %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जैसे: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：%@"
           }
         }
       }

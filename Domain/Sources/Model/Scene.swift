@@ -58,6 +58,14 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
     /// What the setting is doing in a setting-only scene ("The storm rolls
     /// in over the empty harbour…"). Kept if the writer casts someone later.
     public var settingNote: String
+    /// The scene's screenplay text in Fountain format, everything *under* the
+    /// heading (the heading itself is `header`, shared with the Plan tab).
+    public var script: String
+
+    /// True once anything has been written on the Write tab.
+    public var hasScript: Bool {
+        !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     public init(
         uuid: String = UUID().uuidString,
@@ -78,8 +86,10 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         castIDs: [String] = [],
         characterEngines: [String: SceneCharacterEngine] = [:],
         isSettingOnly: Bool = false,
-        settingNote: String = ""
+        settingNote: String = "",
+        script: String = ""
     ) {
+        self.script = script
         self.characterEngines = characterEngines
         self.isSettingOnly = isSettingOnly
         self.settingNote = settingNote
@@ -105,7 +115,7 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         case uuid, header, title, sceneNumber, sceneDescription, dialogue, action
         case characters, howPushesStory, notes
         case goal, conflict, outcome, turnFrom, turnTo, castIDs, characterEngines
-        case isSettingOnly, settingNote
+        case isSettingOnly, settingNote, script
     }
 
     /// Hand-written so scenes saved before a field existed still decode.
@@ -135,5 +145,6 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         )) ?? [:]
         isSettingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .isSettingOnly)) ?? nil) ?? false
         settingNote = text(.settingNote)
+        script = text(.script)
     }
 }

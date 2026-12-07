@@ -67,7 +67,7 @@ struct SceneProgress {
 
     /// Tabs that count as sections. Write joins once the script editor ships
     /// ("of 3"); until then nothing on it is scored.
-    static let sectionTabs: [SceneDetailTab] = [.plan, .cast]
+    static let sectionTabs: [SceneDetailTab] = [.plan, .cast, .write]
 
     func steps(on tab: SceneDetailTab) -> [SceneStep] {
         orderedSteps.filter { step in
@@ -103,6 +103,8 @@ struct SceneProgress {
 
     /// True once every scored step on the tab is done (and there is one).
     func isComplete(_ tab: SceneDetailTab) -> Bool {
+        // Write is done once the scene has any script under its heading.
+        if tab == .write { return scene.hasScript }
         let tabSteps = steps(on: tab)
         return !tabSteps.isEmpty && tabSteps.allSatisfy(isDone)
     }
