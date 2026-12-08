@@ -13,6 +13,10 @@ struct SceneScriptEditor: View {
     let onEditHeading: () -> Void
     let onOpenPlan: () -> Void
     let onCast: (Character) -> Void
+    /// True when this editor is the full-screen copy (button collapses).
+    var isFullScreen = false
+    /// Expand / collapse; nil hides the button.
+    var onToggleFullScreen: (() -> Void)?
 
     @State private var elements: [ScriptElement] = []
     @State private var pageWidth: CGFloat = 300
@@ -22,13 +26,19 @@ struct SceneScriptEditor: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            ScriptCribSheet(scene: scene, onOpenPlan: onOpenPlan)
+            if !isFullScreen {
+                ScriptCribSheet(scene: scene, onOpenPlan: onOpenPlan)
+            }
             page
         }
         .onAppear { elements = Fountain.parse(scene.script) }
         .onChange(of: elements) { _, newValue in
             let text = Fountain.serialize(newValue)
             if text != scene.script { scene.script = text }
+        }
+        // The other copy (inline or full screen) may have edited the script.
+        .onChange(of: scene.script) { _, newValue in
+            if newValue != Fountain.serialize(elements) { elements = Fountain.parse(newValue) }
         }
         .onChange(of: focusedID) { oldValue, _ in dropIfEmpty(oldValue) }
         .onChange(of: barRevision, initial: true) { _, _ in publishBar() }
@@ -52,9 +62,11 @@ struct SceneScriptEditor: View {
     // MARK: - Page
 
     private var page: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return VStack(alignment: .leading, spacing: 14) {
-            headingLine
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                headingLine
+                if onToggleFullScreen != nil, !isFullScreen { fullScreenButton }
+            }
             ForEach($elements) { $element in
                 VStack(alignment: .leading, spacing: 6) {
                     ScriptBlockRow(
@@ -69,7 +81,9 @@ struct SceneScriptEditor: View {
                 }
                 .padding(.top, topGap(before: element))
             }
-            if elements.isEmpty { startButton }
+            if elements.isEmpty {
+                if isFullScreen { blankPagePrompt } else { startButton }
+            }
             pageFooter
         }
         .padding(.horizontal, 22)
@@ -78,10 +92,28 @@ struct SceneScriptEditor: View {
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width - 44 } action: { width in
             pageWidth = max(width, 200)
         }
-        .background(palette.cardSurface)
-        .clipShape(shape)
-        .overlay(shape.stroke(palette.cardStroke, lineWidth: 1))
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .modifier(ScriptPageCard(isCard: !isFullScreen))
+    }
+
+    /// Full screen's blank page: faint text where the first line will go.
+    private var blankPagePrompt: some View {
+        Button {
+            insert(ScriptElement(kind: .action), at: 0)
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.ScriptCopy.startPlaceholder)
+                    .font(ScriptFont.font)
+                    .foregroundStyle(palette.textMuted.opacity(0.7))
+                Text(L10n.ScriptCopy.startHint)
+                    .font(.caption)
+                    .foregroundStyle(palette.textMuted.opacity(0.6))
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 240, alignment: .topLeading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.ScriptCopy.startWriting)
     }
 
     /// The shared heading. Tapping it opens the same sheet as the Plan tab.
@@ -104,6 +136,23 @@ struct SceneScriptEditor: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// Same round accent button as `ExpandableTextField`'s expand control.
+    private var fullScreenButton: some View {
+        let icon = isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        return Button {
+            focusedID = nil
+            onToggleFullScreen?()
+        } label: {
+            Image(systemName: icon)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .padding(6)
+                .background(Circle().fill(palette.accent.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isFullScreen ? L10n.ScriptCopy.collapse : L10n.ScriptCopy.expand)
     }
 
     private var startButton: some View {
@@ -320,6 +369,25 @@ extension SceneScriptEditor {
         guard let index = focusedIndex else { return }
         elements.remove(at: index)
         focusedID = index > 0 ? elements[index - 1].id : elements.first?.id
+    }
+}
+
+/// The inline page sits on a card; full screen is the bare page.
+private struct ScriptPageCard: ViewModifier {
+    let isCard: Bool
+    @Environment(\.appPalette) private var palette
+
+    func body(content: Content) -> some View {
+        if isCard {
+            let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+            content
+                .background(palette.cardSurface)
+                .clipShape(shape)
+                .overlay(shape.stroke(palette.cardStroke, lineWidth: 1))
+                .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        } else {
+            content
+        }
     }
 }
 

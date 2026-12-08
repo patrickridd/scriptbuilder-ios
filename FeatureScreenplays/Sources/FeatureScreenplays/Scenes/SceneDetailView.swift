@@ -14,6 +14,7 @@ struct SceneDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var showHeadingSheet = false
     @State private var showPlacementSheet = false
+    @State private var showScriptFullScreen = false
     @State private var focusRequest: AnyHashable?
     @State private var selectedTab: SceneDetailTab = .plan
     @State private var scriptBarHost = ScriptBarHost()
@@ -63,6 +64,7 @@ struct SceneDetailView: View {
         .sheet(isPresented: $showPlacementSheet) {
             ScenePlacementSheet(act: $viewModel.act, numberText: $viewModel.sceneNumberText)
         }
+        .fullScreenCover(isPresented: $showScriptFullScreen) { scriptFullScreen }
         .onAppear {
             if viewModel.shouldFocusTitle { titleFocused = true }
         }
@@ -228,9 +230,22 @@ struct SceneDetailView: View {
                 },
                 onCast: { character in
                     withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
-                }
+                },
+                onToggleFullScreen: { showScriptFullScreen = true }
             )
         }
+    }
+
+    private var scriptFullScreen: some View {
+        SceneScriptFullScreen(
+            scene: $viewModel.draft,
+            heading: $viewModel.heading,
+            cast: viewModel.cast,
+            onOpenPlan: { selectedTab = .plan },
+            onCast: { character in
+                if !viewModel.isCast(character) { viewModel.toggleCast(character) }
+            }
+        )
     }
 
     private func castTab(proxy: ScrollViewProxy) -> some View {

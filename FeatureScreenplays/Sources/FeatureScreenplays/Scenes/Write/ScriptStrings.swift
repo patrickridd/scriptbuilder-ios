@@ -38,6 +38,16 @@ extension L10n {
         static var startHint: String {
             L10n.string("scene.script.start.hint", default: "Return moves to the next element. Tap a type above the keyboard to change it.")
         }
+        static var expand: String {
+            L10n.string("scene.script.expand", default: "Expand script to full screen")
+        }
+        static var collapse: String {
+            L10n.string("scene.script.collapse", default: "Exit full screen")
+        }
+        static var showPlan: String { L10n.string("scene.script.showPlan", default: "Show your plan") }
+        static var startPlaceholder: String {
+            L10n.string("scene.script.startPlaceholder", default: "Start with what we see…")
+        }
         static var cribTitle: String { L10n.string("scene.script.crib.title", default: "Your Plan") }
         static var cribEdit: String { L10n.string("scene.script.crib.edit", default: "Edit in Plan") }
         static var cribEmpty: String {
