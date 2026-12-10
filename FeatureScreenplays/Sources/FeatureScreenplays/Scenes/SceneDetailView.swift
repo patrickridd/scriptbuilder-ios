@@ -219,6 +219,15 @@ struct SceneDetailView: View {
         case .cast:
             castTab(proxy: proxy)
         case .write:
+            VStack(spacing: 16) {
+                SceneTabIntro(text: L10n.SceneSections.writeIntro)
+                    .padding(.leading, 2)
+                scriptEditor
+            }
+        }
+    }
+
+    private var scriptEditor: some View {
             SceneScriptEditor(
                 scene: $viewModel.draft,
                 heading: viewModel.heading,
@@ -233,7 +242,6 @@ struct SceneDetailView: View {
                 },
                 onToggleFullScreen: { showScriptFullScreen = true }
             )
-        }
     }
 
     private var scriptFullScreen: some View {

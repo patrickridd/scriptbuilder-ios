@@ -52,8 +52,11 @@ extension L10n {
             switch tab {
             case .plan: return planIntro
             case .cast: return castIntro
-            case .write: return nil
+            case .write: return writeIntro
             }
+        }
+        static var writeIntro: String {
+            L10n.string("scene.sections.writeIntro", default: "Put It on the Page")
         }
     }
 }
@@ -170,6 +173,24 @@ struct SceneSectionStrip: View {
         }
         .buttonStyle(PressableScaleStyle())
         .accessibilityHint(L10n.Progress.nextUpHint)
+    }
+}
+
+/// Write tab headline ("Put It on the Page"), styled like the Plan/Cast
+/// intros. It stays put while writing — a script is never "done", so it
+/// doesn't disappear the way the scored tabs' intros do.
+struct SceneTabIntro: View {
+    @Environment(\.appPalette) private var palette
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.title2.weight(.bold))
+            .foregroundStyle(palette.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

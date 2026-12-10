@@ -32,7 +32,8 @@ struct ScriptCribSheet: View {
             if isOpen {
                 Rectangle().fill(palette.cardStroke.opacity(0.7)).frame(height: 1)
                 details
-                    .padding(14)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 16)
                     .transition(.opacity)
             }
         }
@@ -69,27 +70,58 @@ struct ScriptCribSheet: View {
 
     @ViewBuilder
     private var details: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if entries.isEmpty {
+        let items = entries
+        VStack(alignment: .leading, spacing: 14) {
+            if items.isEmpty {
                 Text(L10n.ScriptCopy.cribEmpty)
                     .font(.footnote)
                     .foregroundStyle(palette.textMuted)
             }
-            ForEach(entries, id: \.label) { entry in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.label.uppercased())
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(palette.textMuted)
-                    Text(entry.text)
-                        .font(.footnote)
-                        .foregroundStyle(palette.textPrimary)
-                        .lineLimit(4)
-                }
+            ForEach(Array(items.enumerated()), id: \.element.label) { index, entry in
+                if index > 0 { hairline }
+                entryView(label: entry.label, text: entry.text)
             }
-            Button(L10n.ScriptCopy.cribEdit, action: onOpenPlan)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.accent)
+            editButton
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(palette.cardStroke.opacity(0.6))
+            .frame(height: 1)
+    }
+
+    /// The only accent element in the card, shaped like a button, so blue
+    /// always means "tap me" here.
+    private var editButton: some View {
+        Button(action: onOpenPlan) {
+            Label(L10n.ScriptCopy.cribEdit, systemImage: "pencil")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(palette.accent.opacity(0.12)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Neutral bold label over primary text: weight and caps set the label
+    /// apart without colour, so it never reads as tappable.
+    private func entryView(label: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label.uppercased())
+                .font(.caption2.weight(.heavy))
+                .tracking(0.9)
+                .foregroundStyle(palette.textMuted)
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(palette.textPrimary)
+                .lineSpacing(2)
+                .lineLimit(4)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
