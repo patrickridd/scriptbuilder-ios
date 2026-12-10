@@ -15,6 +15,7 @@ struct SceneDetailView: View {
     @State private var showHeadingSheet = false
     @State private var showPlacementSheet = false
     @State private var showScriptFullScreen = false
+    @State private var showStageSheet = false
     @State private var focusRequest: AnyHashable?
     @State private var selectedTab: SceneDetailTab = .plan
     @State private var scriptBarHost = ScriptBarHost()
@@ -220,10 +221,30 @@ struct SceneDetailView: View {
             castTab(proxy: proxy)
         case .write:
             VStack(spacing: 16) {
-                SceneTabIntro(text: L10n.SceneSections.writeIntro)
-                    .padding(.leading, 2)
+                writeHeadline
                 scriptEditor
             }
+        }
+    }
+
+    /// "Put It on the Page" with the writing-stage chip trailing it once
+    /// there's script. The chip opens the stage sheet.
+    private var writeHeadline: some View {
+        let hasScript = viewModel.draft.hasScript
+        // The chip hugs the headline with a 4pt gap (user's call).
+        return HStack(alignment: .center, spacing: 8) {
+            SceneTabIntro(text: L10n.SceneSections.writeIntro, hugsContent: true)
+            if hasScript {
+                ScriptStageChip(status: viewModel.draft.writingStatus) {
+                    showStageSheet = true
+                }
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.smooth(duration: 0.25), value: hasScript)
+        .sheet(isPresented: $showStageSheet) {
+            ScriptStageSheet(scene: $viewModel.draft)
         }
     }
 

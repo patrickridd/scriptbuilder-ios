@@ -62,10 +62,28 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
     /// heading (the heading itself is `header`, shared with the Plan tab).
     public var script: String
 
+    /// The stage the writer marked on the Write tab. `nil` = not marked yet
+    /// (the scene is "Drafting" once it has any script).
+    public var scriptStage: ScriptStage?
+
     /// True once anything has been written on the Write tab.
     public var hasScript: Bool {
         !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// Where the scene sits on the Drafting → Drafted → Polished ladder.
+    /// A marked stage only counts while there's script on the page.
+    public var writingStatus: SceneWritingStatus {
+        guard hasScript else { return .notStarted }
+        switch scriptStage {
+        case .none: return .drafting
+        case .drafted: return .drafted
+        case .polished: return .polished
+        }
+    }
+
+    /// The Write tab counts as done once the writer marks it Drafted (or Polished).
+    public var isDrafted: Bool { writingStatus >= .drafted }
 
     public init(
         uuid: String = UUID().uuidString,
@@ -87,9 +105,11 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         characterEngines: [String: SceneCharacterEngine] = [:],
         isSettingOnly: Bool = false,
         settingNote: String = "",
-        script: String = ""
+        script: String = "",
+        scriptStage: ScriptStage? = nil
     ) {
         self.script = script
+        self.scriptStage = scriptStage
         self.characterEngines = characterEngines
         self.isSettingOnly = isSettingOnly
         self.settingNote = settingNote
@@ -115,7 +135,7 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         case uuid, header, title, sceneNumber, sceneDescription, dialogue, action
         case characters, howPushesStory, notes
         case goal, conflict, outcome, turnFrom, turnTo, castIDs, characterEngines
-        case isSettingOnly, settingNote, script
+        case isSettingOnly, settingNote, script, scriptStage
     }
 
     /// Hand-written so scenes saved before a field existed still decode.
@@ -146,5 +166,24 @@ public struct Scene: Identifiable, Hashable, Sendable, Codable {
         isSettingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .isSettingOnly)) ?? nil) ?? false
         settingNote = text(.settingNote)
         script = text(.script)
+        scriptStage = ScriptStage(rawValue: text(.scriptStage))
+    }
+}
+
+/// A stage the writer marks by hand on the Write tab.
+public enum ScriptStage: String, Sendable, Codable, CaseIterable {
+    case drafted
+    case polished
+}
+
+/// The full writing ladder shown in the app (the first two are derived).
+public enum SceneWritingStatus: Int, Sendable, Comparable, CaseIterable {
+    case notStarted
+    case drafting
+    case drafted
+    case polished
+
+    public static func < (lhs: SceneWritingStatus, rhs: SceneWritingStatus) -> Bool {
+        lhs.rawValue < rhs.rawValue
     }
 }

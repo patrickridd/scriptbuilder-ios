@@ -156,6 +156,7 @@ struct SceneScriptFullScreen: View {
 
     private func commit() {
         if scene.script != working.script { scene.script = working.script }
+        if scene.scriptStage != working.scriptStage { scene.scriptStage = working.scriptStage }
     }
 
     private func close() {

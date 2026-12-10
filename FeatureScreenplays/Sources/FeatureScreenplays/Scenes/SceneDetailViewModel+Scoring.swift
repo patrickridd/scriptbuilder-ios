@@ -17,6 +17,7 @@ extension SceneDetailViewModel {
         let structureChanged = draft.castIDs != scoredDraft.castIDs
             || draft.isSettingOnly != scoredDraft.isSettingOnly
             || engineSwitches(of: draft) != engineSwitches(of: scoredDraft)
+            || draft.scriptStage != scoredDraft.scriptStage
         if verdicts(of: draft) != verdicts(of: scoredDraft) {
             // A Yes / No tap is a finished answer — score it right away.
             commitScore(celebrate: true)

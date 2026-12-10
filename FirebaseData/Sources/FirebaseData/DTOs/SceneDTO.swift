@@ -39,7 +39,9 @@ struct SceneDTO: Codable, Sendable {
     let settingNote: String
     /// Fountain text under the heading (Write tab). Missing key = "".
     let script: String
-
+    /// Write-tab stage the writer marked: "drafted" / "polished".
+    /// Missing key or "" = not marked yet.
+    let scriptStage: String
     enum CodingKeys: String, CodingKey {
         case uuid             = "uuid"
         case header           = "header"
@@ -61,6 +63,7 @@ struct SceneDTO: Codable, Sendable {
         case settingOnly      = "settingOnly"
         case settingNote      = "settingNote"
         case script           = "script"
+        case scriptStage      = "scriptStage"
     }
 
     init(
@@ -72,9 +75,11 @@ struct SceneDTO: Codable, Sendable {
         characterEngines: [String: SceneEngineDTO] = [:],
         settingOnly: Bool = false,
         settingNote: String = "",
-        script: String = ""
+        script: String = "",
+        scriptStage: String = ""
     ) {
         self.script = script
+        self.scriptStage = scriptStage
         self.characterEngines = characterEngines
         self.settingOnly = settingOnly
         self.settingNote = settingNote
@@ -120,6 +125,7 @@ struct SceneDTO: Codable, Sendable {
         settingOnly = ((try? container.decodeIfPresent(Bool.self, forKey: .settingOnly)) ?? nil) ?? false
         settingNote      = container.lenientString(.settingNote)
         script           = container.lenientString(.script)
+        scriptStage      = container.lenientString(.scriptStage)
     }
 
     /// Accepts an array, or the `{index: id}` map RTDB returns for sparse

@@ -103,8 +103,8 @@ struct SceneProgress {
 
     /// True once every scored step on the tab is done (and there is one).
     func isComplete(_ tab: SceneDetailTab) -> Bool {
-        // Write is done once the scene has any script under its heading.
-        if tab == .write { return scene.hasScript }
+        // Write is done once the writer marks the scene Drafted (or Polished).
+        if tab == .write { return scene.isDrafted }
         let tabSteps = steps(on: tab)
         return !tabSteps.isEmpty && tabSteps.allSatisfy(isDone)
     }

@@ -70,7 +70,8 @@ extension SceneDTO {
             characterEngines: Self.engineMap(scene.characterEngines),
             settingOnly: scene.isSettingOnly,
             settingNote: scene.settingNote,
-            script: scene.script
+            script: scene.script,
+            scriptStage: scene.scriptStage?.rawValue ?? ""
         )
     }
 
@@ -127,7 +128,8 @@ extension SceneDTO {
             },
             isSettingOnly: settingOnly,
             settingNote: settingNote,
-            script: script
+            script: script,
+            scriptStage: ScriptStage(rawValue: scriptStage)
         )
     }
 }

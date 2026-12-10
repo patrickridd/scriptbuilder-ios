@@ -31,6 +31,7 @@ struct SceneScriptEditor: View {
             }
             page
         }
+        .animation(.smooth(duration: 0.25), value: scene.hasScript)
         .onAppear { elements = Fountain.parse(scene.script) }
         .onChange(of: elements) { _, newValue in
             let text = Fountain.serialize(newValue)
@@ -181,8 +182,9 @@ struct SceneScriptEditor: View {
         let label = showsScreenTime
             ? L10n.ScriptCopy.screenTime(eighths: eighths)
             : L10n.ScriptCopy.pageEstimate(eighths: eighths)
-        return HStack {
+        return HStack(spacing: 4) {
             Spacer()
+            // The stage chip lives only beside the Write headline (user's call).
             Button {
                 Haptics.selection()
                 withAnimation(.smooth(duration: 0.25)) { showsScreenTime.toggle() }
@@ -199,7 +201,8 @@ struct SceneScriptEditor: View {
             .buttonStyle(.plain)
             .accessibilityHint(L10n.ScriptCopy.footerHint)
         }
-        .padding(.top, 8)
+        // Full screen: more air between the last typed line and the chips (user's call).
+        .padding(.top, isFullScreen ? 28 : 8)
     }
 
     /// Blank line between paragraphs; a speech block stays tight.

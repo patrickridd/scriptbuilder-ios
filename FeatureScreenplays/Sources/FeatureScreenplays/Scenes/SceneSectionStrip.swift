@@ -182,14 +182,17 @@ struct SceneSectionStrip: View {
 struct SceneTabIntro: View {
     @Environment(\.appPalette) private var palette
     let text: String
+    /// When true the headline only takes its own width (and drops its
+    /// trailing inset) so something can sit right after it.
+    var hugsContent = false
 
     var body: some View {
         Text(text)
             .font(.title2.weight(.bold))
             .foregroundStyle(palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
+            .frame(maxWidth: hugsContent ? nil : .infinity, alignment: .leading)
+            .padding(hugsContent ? .leading : .horizontal, 6)
             .accessibilityAddTraits(.isHeader)
     }
 }

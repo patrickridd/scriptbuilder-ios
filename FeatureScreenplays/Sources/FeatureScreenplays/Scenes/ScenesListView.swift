@@ -426,6 +426,10 @@ private struct SceneRowCard: View {
                     .font(.footnote)
                     .foregroundStyle(palette.textMuted)
                     .lineLimit(2)
+                if scene.writingStatus != .notStarted {
+                    ScriptStageBadge(status: scene.writingStatus)
+                        .padding(.top, 3)
+                }
             }
             Spacer()
             Image(systemName: "line.3.horizontal")
