@@ -25,12 +25,9 @@ struct SceneScriptEditor: View {
     @Environment(\.appPalette) private var palette
 
     var body: some View {
-        VStack(spacing: 16) {
-            if !isFullScreen {
-                ScriptCribSheet(scene: scene, onOpenPlan: onOpenPlan)
-            }
-            page
-        }
+        // The plan card lives only behind full screen's clipboard button —
+        // inline, the Plan tab is one tap away (user's call).
+        page
         .animation(.smooth(duration: 0.25), value: scene.hasScript)
         .onAppear { elements = Fountain.parse(scene.script) }
         .onChange(of: elements) { _, newValue in
@@ -64,10 +61,8 @@ struct SceneScriptEditor: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 8) {
-                headingLine
-                if onToggleFullScreen != nil, !isFullScreen { fullScreenButton }
-            }
+            // Expand rides the heading's trailing side, on the page it opens.
+            headingRow
             ForEach($elements) { $element in
                 VStack(alignment: .leading, spacing: 6) {
                     ScriptBlockRow(
@@ -85,11 +80,13 @@ struct SceneScriptEditor: View {
             if elements.isEmpty {
                 if isFullScreen { blankPagePrompt } else { startButton }
             }
+            // Inline, the card stretches to the screen bottom; the footer rides it.
+            Spacer(minLength: 0)
             pageFooter
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 24)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width - 44 } action: { width in
             pageWidth = max(width, 200)
         }
@@ -117,6 +114,29 @@ struct SceneScriptEditor: View {
         .accessibilityLabel(L10n.ScriptCopy.startWriting)
     }
 
+    /// Inline: the heading with the expand button in the page's top-right
+    /// corner (user's call), so it's clear the page is what grows.
+    /// Full screen closes from its toolbar, so the heading runs alone.
+    private var headingRow: some View {
+        HStack(alignment: .top, spacing: 10) {
+            headingLine
+            if !isFullScreen, let onToggleFullScreen {
+                ScriptRoundButton(
+                    systemImage: "arrow.up.left.and.arrow.down.right",
+                    label: L10n.ScriptCopy.expand
+                ) {
+                    focusedID = nil
+                    onToggleFullScreen()
+                }
+                // Centred on the heading's first line and tucked ~16pt from
+                // the card's corner, without pushing the heading or the
+                // first line of script down.
+                .padding(.vertical, -8)
+                .padding(.trailing, -6)
+            }
+        }
+    }
+
     /// The shared heading. Tapping it opens the same sheet as the Plan tab.
     private var headingLine: some View {
         let formatted = heading.formatted.trimmingCharacters(in: .whitespaces)
@@ -137,23 +157,6 @@ struct SceneScriptEditor: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    /// Same round accent button as `ExpandableTextField`'s expand control.
-    private var fullScreenButton: some View {
-        let icon = isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-        return Button {
-            focusedID = nil
-            onToggleFullScreen?()
-        } label: {
-            Image(systemName: icon)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.accent)
-                .padding(6)
-                .background(Circle().fill(palette.accent.opacity(0.12)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isFullScreen ? L10n.ScriptCopy.collapse : L10n.ScriptCopy.expand)
     }
 
     private var startButton: some View {
@@ -372,6 +375,48 @@ extension SceneScriptEditor {
         guard let index = focusedIndex else { return }
         elements.remove(at: index)
         focusedID = index > 0 ? elements[index - 1].id : elements.first?.id
+    }
+}
+
+/// The Write page's round accent control (expand), matching `ExpandableTextField`.
+struct ScriptRoundButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+    @Environment(\.appPalette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(palette.accent.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Offers its child at least `minHeight`, even inside a ScrollView (which
+/// never proposes a height), so a flexible page can stretch to fill it.
+/// Taller content keeps its own height.
+struct StretchToMinHeight: Layout {
+    var minHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let ideal = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        let target = max(ideal.height, minHeight)
+        let size = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: target))
+        return CGSize(width: size.width, height: max(size.height, target))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
     }
 }
 

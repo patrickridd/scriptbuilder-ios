@@ -8,7 +8,6 @@ struct ScriptCribSheet: View {
     let scene: Domain.Scene
     let onOpenPlan: () -> Void
 
-    @State private var isOpen = true
     @Environment(\.appPalette) private var palette
 
     private var entries: [(label: String, text: String)] {
@@ -29,13 +28,10 @@ struct ScriptCribSheet: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             header
-            if isOpen {
-                Rectangle().fill(palette.cardStroke.opacity(0.7)).frame(height: 1)
-                details
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 16)
-                    .transition(.opacity)
-            }
+            Rectangle().fill(palette.cardStroke.opacity(0.7)).frame(height: 1)
+            details
+                .padding(.horizontal, 14)
+                .padding(.vertical, 16)
         }
         .background(palette.cardSurface)
         .clipShape(shape)
@@ -43,29 +39,21 @@ struct ScriptCribSheet: View {
     }
 
     private var header: some View {
-        Button {
-            withAnimation(.smooth(duration: 0.3)) { isOpen.toggle() }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "list.bullet.clipboard.fill")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                Text(L10n.ScriptCopy.cribTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.textPrimary)
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.textMuted)
-                    .rotationEffect(.degrees(isOpen ? 0 : -90))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(FieldHeaderBackground())
-            .contentShape(Rectangle())
+        HStack(spacing: 8) {
+            Image(systemName: "list.bullet.clipboard.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
+            Text(L10n.ScriptCopy.cribTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(FieldHeaderBackground())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder

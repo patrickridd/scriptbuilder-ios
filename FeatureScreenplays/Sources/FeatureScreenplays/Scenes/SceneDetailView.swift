@@ -28,6 +28,7 @@ struct SceneDetailView: View {
 
     /// Gap between the line being typed and the element bar above the keyboard.
     private static let scriptBarGap: CGFloat = 24
+    private static let contentTopPadding: CGFloat = 4
 
     private var showsScriptBar: Bool {
         selectedTab == .write && scriptBarHost.content != nil
@@ -36,25 +37,15 @@ struct SceneDetailView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 16) {
-                        progressHeader(proxy: proxy)
-                        SceneTabBar(selection: $selectedTab, progress: viewModel.progress)
-                        tabContent(proxy: proxy)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 32)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                // Breathing room so the line being typed never sits under the bar.
-                .safeAreaInset(edge: .bottom, spacing: showsScriptBar ? Self.scriptBarGap : 0) {
-                    if showsScriptBar, let bar = scriptBarHost.content {
-                        ScriptKeyboardBarChrome { bar }
-                    }
+            // Read synchronously during layout (no state round trip), so the
+            // Write page always knows how far down the screen goes. The bottom
+            // safe area is ignored here and added back as padding per tab.
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    scrollContent(proxy: proxy, screen: geometry)
                 }
             }
+            .ignoresSafeArea(.container, edges: .bottom)
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -82,6 +73,45 @@ struct SceneDetailView: View {
         ) {
             viewModel.requestDelete()
             dismiss()
+        }
+    }
+
+    // MARK: - Scroll content
+
+    /// Only Write stretches: the whole column is offered the screen's height
+    /// below the nav bar, and its one flexible child (the page) takes what's
+    /// left. Write ends 16pt above the screen edge, like the sides; other
+    /// tabs keep the home-indicator inset plus 32pt.
+    /// Gap under the Write page, matching the 16pt side margins.
+    private static let writeBottomGap: CGFloat = 16
+
+    private func scrollContent(proxy: ScrollViewProxy, screen: GeometryProxy) -> some View {
+        let isWrite = selectedTab == .write
+        let homeInset = screen.safeAreaInsets.bottom
+        let bottomPadding = isWrite ? Self.writeBottomGap : 32 + homeInset
+        // The ScrollView still adds the home-indicator inset below its
+        // content, so leave that out or the 16pt gap scrolls off screen.
+        // Also take the 16pt bottom padding off, so the page itself stops
+        // short of the edge instead of the padding being pushed off screen.
+        let writeMinHeight = max(screen.size.height - homeInset - Self.writeBottomGap, 0)
+        return ScrollView {
+            StretchToMinHeight(minHeight: isWrite ? writeMinHeight : 0) {
+                VStack(spacing: 16) {
+                    progressHeader(proxy: proxy)
+                    SceneTabBar(selection: $selectedTab, progress: viewModel.progress)
+                    tabContent(proxy: proxy)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, Self.contentTopPadding)
+                .padding(.bottom, bottomPadding)
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        // Breathing room so the line being typed never sits under the bar.
+        .safeAreaInset(edge: .bottom, spacing: showsScriptBar ? Self.scriptBarGap : 0) {
+            if showsScriptBar, let bar = scriptBarHost.content {
+                ScriptKeyboardBarChrome { bar }
+            }
         }
     }
 
@@ -228,7 +258,8 @@ struct SceneDetailView: View {
     }
 
     /// "Put It on the Page" with the writing-stage chip trailing it once
-    /// there's script. The chip opens the stage sheet.
+    /// there's script. The chip opens the stage sheet. The plan lives only in
+    /// full screen; the expand button sits on the page itself (user's call).
     private var writeHeadline: some View {
         let hasScript = viewModel.draft.hasScript
         // The chip hugs the headline with a 4pt gap (user's call).
@@ -255,9 +286,7 @@ struct SceneDetailView: View {
             cast: viewModel.cast,
             barHost: scriptBarHost,
             onEditHeading: { showHeadingSheet = true },
-            onOpenPlan: {
-                withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
-            },
+            onOpenPlan: { withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan } },
             onCast: { character in
                 withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
             },
