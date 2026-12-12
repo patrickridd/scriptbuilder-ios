@@ -84,6 +84,8 @@ struct SceneDetailView: View {
     /// tabs keep the home-indicator inset plus 32pt.
     /// Gap under the Write page, matching the 16pt side margins.
     private static let writeBottomGap: CGFloat = 16
+    /// How much shorter than the screen the Write page is (user's call).
+    private static let writePageTrim: CGFloat = 24
 
     private func scrollContent(proxy: ScrollViewProxy, screen: GeometryProxy) -> some View {
         let isWrite = selectedTab == .write
@@ -93,7 +95,7 @@ struct SceneDetailView: View {
         // content, so leave that out or the 16pt gap scrolls off screen.
         // Also take the 16pt bottom padding off, so the page itself stops
         // short of the edge instead of the padding being pushed off screen.
-        let writeMinHeight = max(screen.size.height - homeInset - Self.writeBottomGap, 0)
+        let writeMinHeight = max(screen.size.height - homeInset - Self.writePageTrim, 0)
         return ScrollView {
             StretchToMinHeight(minHeight: isWrite ? writeMinHeight : 0) {
                 VStack(spacing: 16) {
