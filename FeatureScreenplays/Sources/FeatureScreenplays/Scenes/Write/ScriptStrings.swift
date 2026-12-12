@@ -38,6 +38,17 @@ extension L10n {
         static var startHint: String {
             L10n.string("scene.script.start.hint", default: "Return moves to the next element. Tap a type above the keyboard to change it.")
         }
+        // Ghosted sample on the inline blank page (`ScriptStartCard`).
+        static var sampleActionLabel: String { L10n.string("scene.script.sample.actionLabel", default: "Action") }
+        static var sampleCharacterLabel: String { L10n.string("scene.script.sample.characterLabel", default: "Character") }
+        static var sampleDialogueLabel: String { L10n.string("scene.script.sample.dialogueLabel", default: "Dialogue") }
+        static var sampleAction: String {
+            L10n.string("scene.script.sample.action", default: "Rain hammers the rooftop. MARA edges toward the ledge.")
+        }
+        static var sampleCharacter: String { L10n.string("scene.script.sample.character", default: "MARA") }
+        static var sampleDialogue: String {
+            L10n.string("scene.script.sample.dialogue", default: "Don’t make me do this.")
+        }
         static var expand: String {
             L10n.string("scene.script.expand", default: "Expand script to full screen")
         }

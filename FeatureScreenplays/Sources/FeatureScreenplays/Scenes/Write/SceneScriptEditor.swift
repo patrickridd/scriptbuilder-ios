@@ -160,23 +160,10 @@ struct SceneScriptEditor: View {
     }
 
     private var startButton: some View {
-        Button {
+        ScriptStartCard(pageWidth: pageWidth) {
             insert(ScriptElement(kind: .action), at: 0)
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(L10n.ScriptCopy.startWriting, systemImage: "pencil.line")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.accent)
-                Text(L10n.ScriptCopy.startHint)
-                    .font(.caption)
-                    .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(.leading)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .padding(.top, 6)
     }
 
     /// Tap to flip between page eighths and approximate screen time.
