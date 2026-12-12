@@ -131,7 +131,7 @@ struct SceneSectionStrip: View {
     }
 
     private var allSetLabel: some View {
-        Label(L10n.SceneSections.allSet, systemImage: "checkmark.circle.fill")
+        Label(L10n.SceneSections.allSet, systemImage: "checkmark.seal.fill")
             .font(.headline)
             .foregroundStyle(Color.green)
             .lineLimit(1)
