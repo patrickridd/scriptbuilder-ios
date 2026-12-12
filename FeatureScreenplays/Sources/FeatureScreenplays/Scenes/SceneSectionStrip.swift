@@ -70,8 +70,8 @@ struct SceneSectionStrip: View {
     let filled: Int
     let total: Int
     let nextTitle: String?
-    /// Prominent one-line guide above the progress line. Trial: always shown
-    /// until the tab is complete (was: only while nothing is filled).
+    /// Prominent one-line guide above the progress line. Always shown, even
+    /// once the tab is complete (user's call).
     var intro: String?
     /// False for a setting-only Cast tab, where "Cast · 1 of 1" would be
     /// meaningless — the row shows just the green "All set".
@@ -84,7 +84,7 @@ struct SceneSectionStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !isComplete, let visibleIntro { introLine(visibleIntro) }
+            if let visibleIntro { introLine(visibleIntro) }
             statusRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
