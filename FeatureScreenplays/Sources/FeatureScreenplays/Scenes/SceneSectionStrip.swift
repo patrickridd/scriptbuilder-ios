@@ -8,6 +8,14 @@ extension L10n {
             String(format: L10n.string("scene.sections.tabProgress", default: "%@ · %d of %d"), tab, filled, total)
         }
         static var allSet: String { L10n.string("scene.sections.allSet", default: "All set") }
+        /// Tab name once that tab is complete: "Planned · 6 of 6", "Fully cast · 3 of 3".
+        static func completedTitle(for tab: SceneDetailTab) -> String {
+            switch tab {
+            case .plan: return L10n.string("scene.sections.planned", default: "Planned")
+            case .cast: return L10n.string("scene.sections.fullyCast", default: "Fully cast")
+            case .write: return tab.title
+            }
+        }
         static func allSetA11y(_ tab: String) -> String {
             String(format: L10n.string("scene.sections.allSetA11y", default: "%@ complete"), tab)
         }
@@ -111,7 +119,8 @@ struct SceneSectionStrip: View {
     }
 
     private var countLabel: some View {
-        Text(L10n.SceneSections.tabProgress(tab.title, filled, total))
+        let name = isComplete ? L10n.SceneSections.completedTitle(for: tab) : tab.title
+        return Text(L10n.SceneSections.tabProgress(name, filled, total))
             .font(.footnote.weight(.semibold))
             .foregroundStyle(palette.textMuted)
             .monospacedDigit()
