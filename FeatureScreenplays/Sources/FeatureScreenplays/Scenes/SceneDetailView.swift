@@ -249,20 +249,20 @@ struct SceneDetailView: View {
     }
 
     private var scriptEditor: some View {
-            SceneScriptEditor(
-                scene: $viewModel.draft,
-                heading: viewModel.heading,
-                cast: viewModel.cast,
-                barHost: scriptBarHost,
-                onEditHeading: { showHeadingSheet = true },
-                onOpenPlan: {
-                    withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
-                },
-                onCast: { character in
-                    withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
-                },
-                onToggleFullScreen: { showScriptFullScreen = true }
-            )
+        SceneScriptEditor(
+            scene: $viewModel.draft,
+            heading: viewModel.heading,
+            cast: viewModel.cast,
+            barHost: scriptBarHost,
+            onEditHeading: { showHeadingSheet = true },
+            onOpenPlan: {
+                withAnimation(.snappy(duration: 0.28)) { selectedTab = .plan }
+            },
+            onCast: { character in
+                withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
+            },
+            onToggleFullScreen: { showScriptFullScreen = true }
+        )
     }
 
     private var scriptFullScreen: some View {

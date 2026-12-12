@@ -51,6 +51,7 @@ extension L10n {
             L10n.format("scene.engine.progress", default: "%d of 3", filled)
         }
         static var complete: String { L10n.string("scene.engine.complete", default: "Planned") }
+        static var inProgress: String { L10n.string("scene.tab.inProgress", default: "In progress") }
         static var switchLabel: String { L10n.string("scene.engine.switch", default: "Engine") }
         static func switchA11y(_ name: String) -> String {
             L10n.format("scene.engine.switch.a11y", default: "Engine for %@", name)

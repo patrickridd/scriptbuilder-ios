@@ -48,7 +48,8 @@ struct SceneTabBar: View {
 
     private func segment(_ tab: SceneDetailTab) -> some View {
         let isSelected = selection == tab
-        let isComplete = progress.isComplete(tab)
+        let state = progress.state(of: tab)
+        let iconColor = iconColor(for: state, isSelected: isSelected)
         return Button {
             Haptics.selection()
             withAnimation(.snappy(duration: 0.28)) { selection = tab }
@@ -56,8 +57,8 @@ struct SceneTabBar: View {
             HStack(spacing: 5) {
                 Image(systemName: tab.systemImage)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(isComplete ? Color.green : (isSelected ? palette.accent : palette.textMuted))
-                    .animation(.easeInOut(duration: 0.25), value: isComplete)
+                    .foregroundStyle(iconColor)
+                    .animation(.easeInOut(duration: 0.25), value: state)
                 Text(tab.title)
                     .font(.subheadline.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? palette.textPrimary : palette.textMuted)
@@ -69,7 +70,24 @@ struct SceneTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isComplete ? L10n.SceneEngineCopy.complete : "")
+        .accessibilityValue(accessibilityValue(for: state))
+    }
+
+    /// Green = done, orange = started (matches the "Drafting" chip), else the usual grey/accent.
+    private func iconColor(for state: SceneTabState, isSelected: Bool) -> Color {
+        switch state {
+        case .complete: return SceneWritingStatus.drafted.tint
+        case .inProgress: return SceneWritingStatus.drafting.tint
+        case .notStarted: return isSelected ? palette.accent : palette.textMuted
+        }
+    }
+
+    private func accessibilityValue(for state: SceneTabState) -> String {
+        switch state {
+        case .complete: return L10n.SceneEngineCopy.complete
+        case .inProgress: return L10n.SceneEngineCopy.inProgress
+        case .notStarted: return ""
+        }
     }
 
     @ViewBuilder

@@ -108,4 +108,28 @@ struct SceneProgress {
         let tabSteps = steps(on: tab)
         return !tabSteps.isEmpty && tabSteps.allSatisfy(isDone)
     }
+
+    /// True once the writer has made a start on the tab (any of it counts).
+    /// Plan: any scored step done. Cast: someone cast or "No characters" on.
+    /// Write: any script on the page.
+    func isStarted(_ tab: SceneDetailTab) -> Bool {
+        switch tab {
+        case .plan: return steps(on: .plan).contains(where: isDone)
+        case .cast: return !castInScene.isEmpty || scene.isSettingOnly
+        case .write: return scene.hasScript
+        }
+    }
+
+    /// Not started → in progress → complete, for the tab bar's icon colour.
+    func state(of tab: SceneDetailTab) -> SceneTabState {
+        if isComplete(tab) { return .complete }
+        return isStarted(tab) ? .inProgress : .notStarted
+    }
+}
+
+/// Where a scene tab stands: grey, orange or green in the tab bar.
+enum SceneTabState: Equatable {
+    case notStarted
+    case inProgress
+    case complete
 }
