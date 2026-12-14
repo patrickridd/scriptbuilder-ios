@@ -17,8 +17,19 @@ struct SceneScriptEditor: View {
     var isFullScreen = false
     /// Expand / collapse; nil hides the button.
     var onToggleFullScreen: (() -> Void)?
+    /// Scripts of the scenes before this one, for first-appearance caps.
+    var earlierScripts: [String] = []
 
     @State private var elements: [ScriptElement] = []
+    @State private var introductionNote: IntroductionNote?
+    /// People the writer un-capped this session; never re-capped.
+    @State private var declinedIntroductions: Set<String> = []
+    /// Bumped when a line's text is rewritten from outside the field, so its
+    /// text view is rebuilt (an edited multi-line field kept its scroll on the
+    /// blank line after Return and looked empty).
+    @State private var rowRevisions: [UUID: Int] = [:]
+    /// Lines rewritten by the app; drawn as plain text until tapped.
+    @State private var staticRows: Set<UUID> = []
     @State private var pageWidth: CGFloat = 300
     @AppStorage("script.footer.showsScreenTime") private var showsScreenTime = false
     @FocusState private var focusedID: UUID?
@@ -38,7 +49,11 @@ struct SceneScriptEditor: View {
         .onChange(of: scene.script) { _, newValue in
             if newValue != Fountain.serialize(elements) { elements = Fountain.parse(newValue) }
         }
-        .onChange(of: focusedID) { oldValue, _ in dropIfEmpty(oldValue) }
+        .onChange(of: focusedID) { oldValue, newValue in
+            if let newValue { staticRows.remove(newValue) }
+            dropIfEmpty(oldValue)
+            introduceNames(in: oldValue)
+        }
         .onChange(of: barRevision, initial: true) { _, _ in publishBar() }
         .onDisappear { barHost.content = nil }
     }
@@ -68,10 +83,14 @@ struct SceneScriptEditor: View {
                     ScriptBlockRow(
                         element: $element,
                         pageWidth: pageWidth,
-                        isFocused: focusedID == element.id
-                    ) { before, after in
-                        handleReturn(on: element.id, before: before, after: after)
-                    }
+                        isFocused: focusedID == element.id,
+                        showsStaticText: staticRows.contains(element.id),
+                        onTapStatic: { focusedID = element.id },
+                        onReturn: { before, after in
+                            handleReturn(on: element.id, before: before, after: after)
+                        }
+                    )
+                    .id(rowRevisions[element.id, default: 0])
                     .focused($focusedID, equals: element.id)
                     notice(for: element)
                 }
@@ -204,7 +223,10 @@ struct SceneScriptEditor: View {
 
     @ViewBuilder
     private func notice(for element: ScriptElement) -> some View {
-        if element.kind == .character, focusedID != element.id {
+        if element.kind == .action, let note = introductionNote,
+           note.elementID == element.id, note.text == element.text {
+            introductionBanner(note)
+        } else if element.kind == .character, focusedID != element.id {
             let name = Fountain.baseName(element.text)
             if !name.isEmpty {
                 if let match = character(named: name) {
@@ -216,6 +238,11 @@ struct SceneScriptEditor: View {
         } else if element.kind == .heading, !element.text.isEmpty {
             noticeText(L10n.ScriptCopy.newLocation, icon: "film")
         }
+    }
+
+    private func introductionBanner(_ note: IntroductionNote) -> some View {
+        IntroductionBanner(note: note) { undoIntroduction(note) }
+            .transition(.opacity)
     }
 
     private func castPrompt(for character: Character, name: String) -> some View {
@@ -276,11 +303,76 @@ extension SceneScriptEditor {
         if after.isEmpty, next < elements.count,
            elements[next].kind == kind.next, elements[next].text.isEmpty {
             elements[index].text = kind.isUppercased ? before.uppercased() : before
+            introduceNames(in: id)
             focusedID = elements[next].id
             return
         }
         elements[index].text = kind.isUppercased ? before.uppercased() : before
+        introduceNames(in: id)
         insert(ScriptElement(kind: kind.next, text: after), at: index + 1)
+    }
+
+    /// Finishing an Action line puts anyone's first appearance in caps.
+    private func introduceNames(in id: UUID?) {
+        guard let id, let index = elements.firstIndex(where: { $0.id == id }),
+              let note = ScriptIntroductions.note(
+                for: elements,
+                at: index,
+                characterNames: cast.map(\.name),
+                earlierScripts: earlierScripts,
+                declined: declinedIntroductions
+              ) else { return }
+        // Wait until Return has finished moving focus: rewriting the line
+        // while its text view still holds the typed newline collapsed it.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            applyIntroduction(note)
+        }
+    }
+
+    private func applyIntroduction(_ note: IntroductionNote) {
+        guard focusedID != note.elementID,
+              let index = elements.firstIndex(where: { $0.id == note.elementID }),
+              elements[index].text == note.original else { return }
+        // Swap the text and rebuild the field in one un-animated step.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            elements[index].text = note.text
+            rowRevisions[note.elementID, default: 0] += 1
+            staticRows.insert(note.elementID)
+        }
+        NSLog("[ScriptIntro] capitalized %@ on row %@", note.names.joined(separator: ","), note.elementID.uuidString)
+        Haptics.selection()
+        withAnimation(.smooth(duration: 0.2)) { introductionNote = note }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(6))
+            if introductionNote == note {
+                withAnimation(.smooth(duration: 0.2)) { introductionNote = nil }
+            }
+        }
+    }
+
+    private func undoIntroduction(_ note: IntroductionNote) {
+        declinedIntroductions.formUnion(note.keys)
+        if let index = elements.firstIndex(where: { $0.id == note.elementID }),
+           elements[index].text == note.text {
+            elements[index].text = note.original
+            staticRows.insert(note.elementID)
+            refreshRow(note.elementID)
+        }
+        Haptics.selection()
+        withAnimation(.smooth(duration: 0.2)) { introductionNote = nil }
+    }
+
+    /// Rebuilds a line's field once focus has moved on (Return moves focus
+    /// on the next tick), so the keyboard never drops.
+    private func refreshRow(_ id: UUID) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            if focusedID == id { return }
+            rowRevisions[id, default: 0] += 1
+        }
     }
 
     /// Leaving an empty element removes it, so stray Returns leave no gaps.

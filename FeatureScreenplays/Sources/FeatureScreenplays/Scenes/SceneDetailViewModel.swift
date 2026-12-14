@@ -39,6 +39,19 @@ final class SceneDetailViewModel {
     /// The screenplay's cast, for the scene cast picker.
     var cast: [Character] { viewModel.cast }
 
+    /// Scripts of every scene before this one, in screenplay order — so the
+    /// Write page knows who has already appeared on the page.
+    var earlierScripts: [String] {
+        var scripts: [String] = []
+        for act in Act.allCases {
+            for scene in viewModel.scenes(in: act) {
+                if scene.uuid == draft.uuid { return scripts }
+                if !scene.script.isEmpty { scripts.append(scene.script) }
+            }
+        }
+        return scripts
+    }
+
     /// Toggle a cast member in or out of the scene. Also drops ids of
     /// characters that were deleted since, so stale picks don't linger.
     func toggleCast(_ character: Character) {

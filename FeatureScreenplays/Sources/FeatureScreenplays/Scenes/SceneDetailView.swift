@@ -292,7 +292,8 @@ struct SceneDetailView: View {
             onCast: { character in
                 withAnimation(.snappy(duration: 0.28)) { viewModel.toggleCast(character) }
             },
-            onToggleFullScreen: { showScriptFullScreen = true }
+            onToggleFullScreen: { showScriptFullScreen = true },
+            earlierScripts: viewModel.earlierScripts
         )
     }
 
@@ -301,6 +302,7 @@ struct SceneDetailView: View {
             scene: $viewModel.draft,
             heading: $viewModel.heading,
             cast: viewModel.cast,
+            earlierScripts: viewModel.earlierScripts,
             onOpenPlan: { selectedTab = .plan },
             onCast: { character in
                 if !viewModel.isCast(character) { viewModel.toggleCast(character) }

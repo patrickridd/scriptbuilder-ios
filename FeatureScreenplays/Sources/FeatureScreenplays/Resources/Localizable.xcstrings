@@ -3904,9 +3904,6 @@
         }
       }
     },
-    "Collapsed" : {
-
-    },
     "common.action.cancel" : {
       "localizations" : {
         "en" : {
@@ -4845,9 +4842,6 @@
       }
     },
     "Examples:" : {
-
-    },
-    "Expanded" : {
 
     },
     "export.action" : {

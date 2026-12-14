@@ -76,6 +76,18 @@ extension L10n {
             String(format: L10n.string("scene.script.cast.add", default: "Add %@ to this scene’s cast?"), name)
         }
         static var addAction: String { L10n.string("scene.script.cast.addAction", default: "Add") }
+        /// "MARA" or "MARA and DEV" — names put in caps on first appearance.
+        static func introduced(_ names: [String]) -> String {
+            let list = ListFormatter.localizedString(byJoining: names)
+            return String(
+                format: L10n.string("scene.script.intro.capitalized", default: "Capitalized %@ — first time on screen"),
+                list
+            )
+        }
+        static var undo: String { L10n.string("scene.script.intro.undo", default: "Undo") }
+        static var undoHint: String {
+            L10n.string("scene.script.intro.undoHint", default: "Puts the name back the way you typed it")
+        }
         static func notInCharacters(_ name: String) -> String {
             String(format: L10n.string("scene.script.cast.unknown", default: "%@ isn’t in your Characters yet."), name)
         }

@@ -9,6 +9,7 @@ struct SceneScriptFullScreen: View {
     @Binding var scene: Domain.Scene
     @Binding var heading: SceneHeading
     let cast: [Character]
+    let earlierScripts: [String]
     let onOpenPlan: () -> Void
     let onCast: (Character) -> Void
 
@@ -27,12 +28,14 @@ struct SceneScriptFullScreen: View {
         scene: Binding<Domain.Scene>,
         heading: Binding<SceneHeading>,
         cast: [Character],
+        earlierScripts: [String] = [],
         onOpenPlan: @escaping () -> Void,
         onCast: @escaping (Character) -> Void
     ) {
         _scene = scene
         _heading = heading
         self.cast = cast
+        self.earlierScripts = earlierScripts
         self.onOpenPlan = onOpenPlan
         self.onCast = onCast
         _working = State(initialValue: scene.wrappedValue)
@@ -116,7 +119,8 @@ struct SceneScriptFullScreen: View {
             },
             onCast: castTapped,
             isFullScreen: true,
-            onToggleFullScreen: close
+            onToggleFullScreen: close,
+            earlierScripts: earlierScripts
         )
     }
 

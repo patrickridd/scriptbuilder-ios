@@ -41,13 +41,39 @@ struct ScriptBlockRow: View {
     @Binding var element: ScriptElement
     let pageWidth: CGFloat
     let isFocused: Bool
+    /// The app rewrote this line while the keyboard was up; the live field
+    /// can draw blank then, so plain text stands in until it's tapped.
+    var showsStaticText = false
+    var onTapStatic: () -> Void = {}
     let onReturn: (_ before: String, _ after: String) -> Void
 
     @Environment(\.appPalette) private var palette
 
     var body: some View {
+        let standIn = showsStaticText && !isFocused
+        ZStack(alignment: .topLeading) {
+            field.opacity(standIn ? 0 : 1)
+            if standIn { staticText }
+        }
+    }
+
+    private var staticText: some View {
         let indent = ScriptIndent(element.kind)
-        TextField(
+        return Text(element.text)
+            .font(ScriptFont.font)
+            .foregroundStyle(palette.textPrimary)
+            .multilineTextAlignment(indent.alignment)
+            .padding(.leading, pageWidth * indent.leading)
+            .padding(.trailing, pageWidth * indent.trailing)
+            .frame(maxWidth: .infinity, alignment: indent.frameAlignment)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTapStatic)
+    }
+
+    private var field: some View {
+        let indent = ScriptIndent(element.kind)
+        return TextField(
             "",
             text: textBinding,
             prompt: Text(L10n.ScriptCopy.placeholder(element.kind)).foregroundStyle(palette.textMuted.opacity(0.6)),
